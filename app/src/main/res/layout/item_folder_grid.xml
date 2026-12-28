@@ -21,6 +21,12 @@
             android:importantForAccessibility="no"
             android:src="@drawable/ic_folder"
             app:tint="?attr/colorPrimary" />
+
+        <TextView
+            android:id="@+id/newBadge"
+            style="@style/NewCountBadge"
+            android:layout_gravity="top|end"
+            android:layout_margin="6dp" />
     </FrameLayout>
 
     <TextView

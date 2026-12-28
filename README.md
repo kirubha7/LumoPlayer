@@ -19,7 +19,8 @@ can't play a file.
   - Advanced: length over thumbnail, show hidden files and folders, recognize .nomedia, and
     show videos in the Android system folder (off by default, so app caches stay out of the list)
 - Folders show their video count and a coloured size label (green under 1 GB, amber 1–5 GB, red 5 GB+)
-- **NEW** label on videos added in the last 7 days that haven't been played yet; folders show how many
+- Rounded red **NEW** badge on the thumbnail of videos added in the last 7 days and not yet played;
+  folders get a round badge on their icon with the number of new videos
 - Multi-select: long-press a video, then tap others. The toolbar shows "3 / 49 selected" and the
   total size; play, share, properties (count, total size, total length), select all, or delete them all
 - **Storage dashboard** (chart button): totals, folders ranked by size or by number of videos with

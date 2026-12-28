@@ -31,6 +31,12 @@
             android:textColor="@android:color/white"
             android:textSize="11sp" />
 
+        <TextView
+            android:id="@+id/newBadge"
+            style="@style/NewBadge"
+            android:layout_gravity="top|start"
+            android:layout_margin="5dp" />
+
         <View
             android:id="@+id/thumbShade"
             android:layout_width="match_parent"

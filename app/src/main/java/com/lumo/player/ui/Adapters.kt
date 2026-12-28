@@ -110,8 +110,11 @@ class LibraryAdapter(
         val totalBytes = group.videos.sumOf { it.sizeBytes }
         // Count as a plain grey label, size as a coloured label (green / amber / red by size).
         holder.chips.removeAllViews()
+        // New videos: a round count badge on the folder icon (99+ when there are many).
         val newCount = group.videos.count { extras.isNew(it) }
-        if (newCount > 0) holder.chips.addView(newChip(context, context.getString(R.string.new_count, newCount)))
+        holder.newBadge.visibility = if (newCount > 0) View.VISIBLE else View.GONE
+        holder.newBadge.text = if (newCount > 99) "99+" else newCount.toString()
+        holder.newBadge.contentDescription = context.getString(R.string.new_count, newCount)
         holder.chips.addView(chip(context, countText))
         holder.chips.addView(sizeChip(context, totalBytes))
         holder.icon.setImageResource(
@@ -154,7 +157,10 @@ class LibraryAdapter(
 
         // Info chips, in the order of the Fields section.
         holder.chips.removeAllViews()
-        if (extras.isNew(video)) holder.chips.addView(newChip(context, context.getString(R.string.new_label)))
+        // NEW: a rounded badge on the thumbnail, or a label in the details when thumbnails are off.
+        val isNew = extras.isNew(video)
+        holder.newBadge.visibility = if (isNew && showThumb) View.VISIBLE else View.GONE
+        if (isNew && !showThumb) holder.chips.addView(newChip(context, context.getString(R.string.new_label)))
         if (key in favourites) holder.chips.addView(favouriteMark(context))
         if (s.has(Prefs.FIELD_LENGTH) && !lengthOnThumb && video.durationMs > 0L) {
             holder.chips.addView(chip(context, formatDuration(video.durationMs)))
@@ -222,7 +228,7 @@ class LibraryAdapter(
             letterSpacing = 0.05f
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(context.getColor(R.color.new_label))
-                cornerRadius = 4f * density
+                cornerRadius = 100f * density
             }
             val h = (6 * density).toInt()
             val v = (2 * density).toInt()
@@ -286,6 +292,7 @@ class LibraryAdapter(
         val name: TextView = view.findViewById(R.id.folderName)
         val chips: FlowLayout = view.findViewById(R.id.folderChips)
         val path: TextView? = view.findViewById(R.id.folderPath)
+        val newBadge: TextView = view.findViewById(R.id.newBadge)
     }
 
     class VideoHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -298,6 +305,7 @@ class LibraryAdapter(
         val path: TextView = view.findViewById(R.id.path)
         val more: View = view.findViewById(R.id.more)
         val selectedMark: View = view.findViewById(R.id.selectedMark)
+        val newBadge: TextView = view.findViewById(R.id.newBadge)
         val thumbShade: View = view.findViewById(R.id.thumbShade)
 
         init {

@@ -12,13 +12,24 @@
     android:paddingEnd="16dp"
     android:paddingBottom="10dp">
 
-    <ImageView
-        android:id="@+id/folderIcon"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/ic_folder"
-        app:tint="?attr/colorPrimary" />
+    <FrameLayout
+        android:layout_width="56dp"
+        android:layout_height="52dp">
+
+        <ImageView
+            android:id="@+id/folderIcon"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="bottom|start"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_folder"
+            app:tint="?attr/colorPrimary" />
+
+        <TextView
+            android:id="@+id/newBadge"
+            style="@style/NewCountBadge"
+            android:layout_gravity="top|end" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rounded red count badge with a thin ring so it stands out on the folder icon. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/new_label" />
+    <stroke
+        android:width="2dp"
+        android:color="?attr/colorSurface" />
+    <corners android:radius="100dp" />
+</shape>
