@@ -95,8 +95,14 @@ app/src/main/res/layout/activity_player.xml   the player's on-screen controls
 - File transfer, lock in private folder, convert to MP3, cut (trim)
 - A separate music player
 
-## Licences of the libraries
+## Licence
 
-Media3 is Apache 2.0. nextlib bundles FFmpeg; check its licence terms
-(https://github.com/anilbeesetti/nextlib) before publishing an app that includes it.
-Icons are Material Design icons (Apache 2.0).
+Lumo Player is free software under the GNU General Public License v3.0 (see `LICENSE`),
+because it bundles the GPL-3.0 FFmpeg decoders from
+[nextlib](https://github.com/anilbeesetti/nextlib). Media3 is Apache 2.0, and the icons are
+Material Design icons (Apache 2.0).
+
+## Download
+
+Get the latest APK from the [Releases](https://github.com/kirubha7/LumoPlayer/releases) page.
+It is a debug-signed build: Android will ask you to allow installing from unknown sources.
