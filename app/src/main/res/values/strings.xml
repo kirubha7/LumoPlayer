@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lumo Player</string>
+
+    <!-- Library -->
+    <string name="search">Search</string>
+    <string name="search_hint">Search videos</string>
+    <string name="sort">Sort</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_date">Newest first</string>
+    <string name="sort_size">Largest first</string>
+    <string name="sort_duration">Longest first</string>
+    <string name="view_as_grid">View as grid</string>
+    <string name="view_as_list">View as list</string>
+    <string name="open_url">Open network stream</string>
+    <string name="url_hint">https://example.com/video.mp4</string>
+    <string name="url_invalid">Enter a link that starts with http:// or https://</string>
+    <string name="refresh">Refresh</string>
+    <string name="permission_needed">Lumo Player needs access to the videos on this phone to list and play them.</string>
+    <string name="grant_permission">Allow access</string>
+    <string name="no_videos">No videos found on this phone.</string>
+    <string name="no_results">No videos match your search.</string>
+    <plurals name="video_count">
+        <item quantity="one">%1$d video</item>
+        <item quantity="other">%1$d videos</item>
+    </plurals>
+
+    <!-- Video actions -->
+    <string name="play">Play</string>
+    <string name="share">Share</string>
+    <string name="properties">Properties</string>
+    <string name="delete">Delete</string>
+    <string name="delete_confirm">Delete “%1$s” from this phone? This can\'t be undone.</string>
+    <string name="delete_failed">Couldn\'t delete this video.</string>
+    <string name="info_file">File: %1$s</string>
+    <string name="info_location">Folder: %1$s</string>
+    <string name="info_size">Size: %1$s</string>
+    <string name="info_length">Length: %1$s</string>
+    <string name="info_resolution">Resolution: %1$s</string>
+    <string name="info_date">Modified: %1$s</string>
+    <string name="info_video">Video: %1$s</string>
+    <string name="info_audio">Audio: %1$s</string>
+    <string name="info_decoder">Decoder: %1$s</string>
+
+    <!-- Player buttons (read aloud by screen readers) -->
+    <string name="back">Back</string>
+    <string name="more_options">More options</string>
+    <string name="previous">Previous video</string>
+    <string name="play_pause">Play or pause</string>
+    <string name="next">Next video</string>
+    <string name="lock">Lock screen controls</string>
+    <string name="unlock">Unlock screen controls</string>
+    <string name="rotate">Rotate screen</string>
+    <string name="resize">Change how the video fits the screen</string>
+    <string name="pip">Picture-in-picture</string>
+
+    <!-- Player messages -->
+    <string name="nothing_to_play">Nothing to play.</string>
+    <string name="resumed_from">Resumed from %1$s</string>
+    <string name="switching_to_software">Switching to software decoder</string>
+    <string name="cant_play">Can\'t play this video</string>
+    <string name="cant_play_detail">The player reported: %1$s</string>
+    <string name="close">Close</string>
+    <string name="play_next">Play next</string>
+    <string name="screen_locked">Screen locked</string>
+    <string name="brightness_value">Brightness %1$d%%</string>
+    <string name="volume_value">Volume %1$d%%</string>
+    <string name="zoom_value">Zoom %1$d%%</string>
+    <string name="resize_fit">Fit to screen</string>
+    <string name="resize_stretch">Stretch</string>
+    <string name="resize_crop">Crop</string>
+
+    <!-- Tracks and subtitles -->
+    <string name="off">Off</string>
+    <string name="subtitles">Subtitles</string>
+    <string name="audio_track">Audio track</string>
+    <string name="no_tracks">This video has none.</string>
+    <string name="track_number">Track %1$d</string>
+    <string name="open_subtitle_file">Open file…</string>
+    <string name="no_file_picker">No file picker is available on this phone.</string>
+    <string name="subtitle_unsupported">Choose an .srt, .ass, .ssa or .vtt subtitle file.</string>
+    <string name="subtitle_added">Subtitle added: %1$s</string>
+    <string name="subtitle_size">Subtitle size</string>
+    <string name="size_small">Small</string>
+    <string name="size_normal">Normal</string>
+    <string name="size_large">Large</string>
+    <string name="size_extra_large">Extra large</string>
+
+    <!-- More menu -->
+    <string name="playback_speed">Playback speed</string>
+    <string name="repeat">Repeat</string>
+    <string name="repeat_with_value">Repeat: %1$s</string>
+    <string name="repeat_off">Off</string>
+    <string name="repeat_one">This video</string>
+    <string name="repeat_all">All videos</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_set">Sleep timer: %1$s</string>
+    <string name="sleep_timer_done">Sleep timer paused the video.</string>
+    <string name="sleep_end_of_video">End of this video</string>
+    <string name="minutes_value">%1$d minutes</string>
+    <string name="decoder">Decoder</string>
+    <string name="decoder_with_value">Decoder: %1$s</string>
+    <string name="decoder_hardware">Hardware</string>
+    <string name="decoder_software">Software</string>
+    <string name="auto_pip">Floating window when I leave</string>
+    <string name="pip_unsupported">Picture-in-picture isn\'t available on this phone.</string>
+
+    <!-- A-B repeat -->
+    <string name="ab_off">A-B</string>
+    <string name="ab_a_set">A-…</string>
+    <string name="ab_on">A-B ●</string>
+    <string name="ab_point_a">A set at %1$s. Tap again to set B.</string>
+    <string name="ab_point_b">Repeating up to %1$s</string>
+    <string name="ab_too_short">Play a little further before setting B.</string>
+    <string name="ab_cleared">A-B repeat off</string>
+</resources>

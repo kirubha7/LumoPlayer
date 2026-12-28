@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/more_repeat"
+        android:title="@string/repeat" />
+    <item
+        android:id="@+id/more_sleep"
+        android:title="@string/sleep_timer" />
+    <item
+        android:id="@+id/more_decoder"
+        android:title="@string/decoder" />
+    <item
+        android:id="@+id/more_subtitle_size"
+        android:title="@string/subtitle_size" />
+    <item
+        android:id="@+id/more_auto_pip"
+        android:checkable="true"
+        android:title="@string/auto_pip" />
+    <item
+        android:id="@+id/more_info"
+        android:title="@string/properties" />
+</menu>
