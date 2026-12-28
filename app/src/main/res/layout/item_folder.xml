@@ -36,13 +36,11 @@
             android:textColor="?android:attr/textColorPrimary"
             android:textSize="16sp" />
 
-        <TextView
-            android:id="@+id/folderCount"
+        <com.lumo.player.ui.FlowLayout
+            android:id="@+id/folderChips"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textColor="?android:attr/textColorSecondary"
-            android:textSize="13sp" />
+            android:layout_marginTop="6dp" />
 
         <TextView
             android:id="@+id/folderPath"

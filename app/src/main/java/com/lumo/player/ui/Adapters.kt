@@ -82,11 +82,10 @@ class LibraryAdapter(
         val count = group.videos.size
         val countText = context.resources.getQuantityString(R.plurals.video_count, count, count)
         val totalBytes = group.videos.sumOf { it.sizeBytes }
-        holder.count.text = context.getString(
-            R.string.folder_summary,
-            countText,
-            Formatter.formatShortFileSize(context, totalBytes),
-        )
+        // Count as a plain grey label, size as a coloured label (green / amber / red by size).
+        holder.chips.removeAllViews()
+        holder.chips.addView(chip(context, countText))
+        holder.chips.addView(sizeChip(context, totalBytes))
         holder.icon.setImageResource(
             when (group.kind) {
                 Entry.KIND_FAVOURITES -> R.drawable.ic_favorite
@@ -186,6 +185,32 @@ class LibraryAdapter(
         }
     }
 
+    /** A filled, coloured label for a folder's total size. */
+    private fun sizeChip(context: Context, bytes: Long): TextView {
+        val density = context.resources.displayMetrics.density
+        val color = context.getColor(
+            when {
+                bytes >= 5L * GB -> R.color.size_large
+                bytes >= 1L * GB -> R.color.size_medium
+                else -> R.color.size_small
+            }
+        )
+        return TextView(context).apply {
+            text = Formatter.formatShortFileSize(context, bytes)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(color)
+                cornerRadius = 4f * density
+            }
+            val h = (7 * density).toInt()
+            val v = (2 * density).toInt()
+            setPadding(h, v, h, v)
+            maxLines = 1
+        }
+    }
+
     private fun favouriteMark(context: Context): ImageView {
         val size = (18 * context.resources.displayMetrics.density).toInt()
         return ImageView(context).apply {
@@ -199,7 +224,7 @@ class LibraryAdapter(
     class GroupHolder(view: View) : RecyclerView.ViewHolder(view) {
         val icon: ImageView = view.findViewById(R.id.folderIcon)
         val name: TextView = view.findViewById(R.id.folderName)
-        val count: TextView = view.findViewById(R.id.folderCount)
+        val chips: FlowLayout = view.findViewById(R.id.folderChips)
         val path: TextView? = view.findViewById(R.id.folderPath)
     }
 
@@ -224,6 +249,7 @@ class LibraryAdapter(
         private const val TYPE_GROUP_GRID = 1
         private const val TYPE_VIDEO_LIST = 2
         private const val TYPE_VIDEO_GRID = 3
+        private const val GB = 1_000_000_000L
 
         /** 1920×1080 -> "1080p", 3840×2160 -> "4K". */
         fun resolutionLabel(width: Int, height: Int): String {

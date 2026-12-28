@@ -177,6 +177,5 @@
     <string name="info_last_played">Last played: %1$s</string>
     <string name="brightness">Brightness</string>
     <string name="volume">Volume</string>
-    <string name="folder_summary">%1$s  •  %2$s</string>
     <string name="show_android_folder">Show videos in the Android system folder</string>
 </resources>

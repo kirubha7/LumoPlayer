@@ -6,4 +6,8 @@
     <color name="thumb_placeholder">#33808080</color>
     <color name="chip_background">#26808080</color>
     <color name="favourite">#E53950</color>
+    <!-- Folder size labels: under 1 GB, 1–5 GB, 5 GB and over -->
+    <color name="size_small">#2E9E5B</color>
+    <color name="size_medium">#C77C02</color>
+    <color name="size_large">#D14343</color>
 </resources>
