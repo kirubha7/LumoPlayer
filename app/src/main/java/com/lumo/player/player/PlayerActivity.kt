@@ -56,6 +56,7 @@ import com.lumo.player.R
 import com.lumo.player.data.PlayQueue
 import com.lumo.player.data.Prefs
 import com.lumo.player.data.QueueItem
+import com.lumo.player.ui.LevelIndicator
 import com.lumo.player.util.formatDuration
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import java.io.File
@@ -99,6 +100,8 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var btnSpeed: TextView
     private lateinit var btnAb: TextView
     private lateinit var infoText: TextView
+    private lateinit var brightnessLevel: LevelIndicator
+    private lateinit var volumeLevel: LevelIndicator
 
     // ---- player
     private var player: ExoPlayer? = null
@@ -262,6 +265,12 @@ class PlayerActivity : AppCompatActivity() {
         btnSpeed = findViewById(R.id.btnSpeed)
         btnAb = findViewById(R.id.btnAb)
         infoText = findViewById(R.id.infoText)
+        brightnessLevel = findViewById(R.id.brightnessLevel)
+        volumeLevel = findViewById(R.id.volumeLevel)
+        brightnessLevel.setIcons(R.drawable.ic_brightness_low, R.drawable.ic_brightness_low, R.drawable.ic_brightness_medium, R.drawable.ic_brightness_high)
+        brightnessLevel.contentDescription = getString(R.string.brightness)
+        volumeLevel.setIcons(R.drawable.ic_volume_off, R.drawable.ic_volume_mute, R.drawable.ic_volume_down, R.drawable.ic_volume_up)
+        volumeLevel.contentDescription = getString(R.string.volume)
     }
 
     private fun setUpWindow() {
@@ -855,15 +864,16 @@ class PlayerActivity : AppCompatActivity() {
                     Gesture.BRIGHTNESS -> {
                         val value = (gestureStartBrightness - dy / (height * 0.8f)).coerceIn(0.01f, 1f)
                         setWindowBrightness(value)
-                        flash(getString(R.string.brightness_value, (value * 100f).roundToInt()))
+                        volumeLevel.hideNow()
+                        brightnessLevel.show(value)
                     }
                     Gesture.VOLUME -> {
                         val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                         val value = (gestureStartVolume - dy / (height * 0.8f) * max)
                             .roundToInt().coerceIn(0, max)
                         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
-                        val percent = if (max > 0) value * 100 / max else 0
-                        flash(getString(R.string.volume_value, percent))
+                        brightnessLevel.hideNow()
+                        volumeLevel.show(if (max > 0) value.toFloat() / max else 0f)
                     }
                     Gesture.NONE -> Unit
                 }
@@ -911,8 +921,12 @@ class PlayerActivity : AppCompatActivity() {
                 if (completed) player?.seekTo(gestureSeekTargetMs)
                 flash(infoText.text.toString(), 400L)
             }
-            Gesture.BRIGHTNESS -> Prefs.setBrightness(this, currentBrightness())
-            else -> Unit
+            Gesture.BRIGHTNESS -> {
+                Prefs.setBrightness(this, currentBrightness())
+                brightnessLevel.hideSoon()
+            }
+            Gesture.VOLUME -> volumeLevel.hideSoon()
+            Gesture.NONE -> Unit
         }
         gesture = Gesture.NONE
     }
@@ -1297,6 +1311,8 @@ class PlayerActivity : AppCompatActivity() {
         if (isInPictureInPictureMode) {
             setControlsVisible(false)
             infoText.visibility = View.GONE
+            brightnessLevel.hideNow()
+            volumeLevel.hideNow()
             btnUnlock.visibility = View.GONE
         } else if (lifecycle.currentState == Lifecycle.State.CREATED) {
             // The floating window was closed with its X button (the activity is already stopped).

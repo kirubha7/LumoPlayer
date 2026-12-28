@@ -80,7 +80,13 @@ class LibraryAdapter(
         val context = holder.itemView.context
         holder.name.text = group.name
         val count = group.videos.size
-        holder.count.text = context.resources.getQuantityString(R.plurals.video_count, count, count)
+        val countText = context.resources.getQuantityString(R.plurals.video_count, count, count)
+        val totalBytes = group.videos.sumOf { it.sizeBytes }
+        holder.count.text = context.getString(
+            R.string.folder_summary,
+            countText,
+            Formatter.formatShortFileSize(context, totalBytes),
+        )
         holder.icon.setImageResource(
             when (group.kind) {
                 Entry.KIND_FAVOURITES -> R.drawable.ic_favorite

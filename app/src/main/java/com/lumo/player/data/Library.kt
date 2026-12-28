@@ -58,10 +58,23 @@ object Library {
         return if (dot > 0) video.title.substring(0, dot) else video.title
     }
 
-    /** Applies the "Show hidden files" and ".nomedia" options. */
-    fun filter(videos: List<Video>, showHidden: Boolean, noMediaDirs: Set<String>): List<Video> =
+    /** True for files inside a storage's "Android" folder (app data, caches, app media). */
+    fun inAndroidFolder(path: String): Boolean {
+        val root = storageRoot(path)
+        if (root == "/") return path.contains("/Android/data/") || path.contains("/Android/obb/") || path.contains("/Android/media/")
+        return path.startsWith("$root/Android/")
+    }
+
+    /** Applies the "Show hidden files", "Android folder" and ".nomedia" options. */
+    fun filter(
+        videos: List<Video>,
+        showHidden: Boolean,
+        showAndroidFolder: Boolean,
+        noMediaDirs: Set<String>,
+    ): List<Video> =
         videos.filter { video ->
             val path = video.path ?: return@filter true
+            if (!showAndroidFolder && inAndroidFolder(path)) return@filter false
             if (!showHidden && path.split('/').any { it.startsWith(".") }) return@filter false
             if (noMediaDirs.isNotEmpty() && ancestors(path).any { it in noMediaDirs }) return@filter false
             true

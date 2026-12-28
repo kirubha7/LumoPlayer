@@ -224,7 +224,20 @@
             android:visibility="gone" />
     </FrameLayout>
 
-    <!-- Short messages: seek amount, brightness, volume, zoom. -->
+    <!-- Animated level bars shown while swiping for brightness and volume. -->
+    <com.lumo.player.ui.LevelIndicator
+        android:id="@+id/brightnessLevel"
+        android:layout_width="56dp"
+        android:layout_height="200dp"
+        android:layout_gravity="center" />
+
+    <com.lumo.player.ui.LevelIndicator
+        android:id="@+id/volumeLevel"
+        android:layout_width="56dp"
+        android:layout_height="200dp"
+        android:layout_gravity="center" />
+
+    <!-- Short messages: seek amount, zoom. -->
     <TextView
         android:id="@+id/infoText"
         android:layout_width="wrap_content"

@@ -249,7 +249,7 @@ class MainActivity : AppCompatActivity() {
             val loaded = withContext(Dispatchers.IO) {
                 val all = VideoRepository.loadVideos(applicationContext)
                 val noMedia = if (s.recognizeNoMedia) Library.findNoMediaDirs(all) else emptySet()
-                val visible = Library.filter(all, s.showHidden, noMedia)
+                val visible = Library.filter(all, s.showHidden, s.showAndroidFolder, noMedia)
                 val history = Prefs.watchHistory(applicationContext)
                 val fps = FrameRates.cached(applicationContext, visible)
                 Triple(
@@ -480,7 +480,9 @@ class MainActivity : AppCompatActivity() {
             android.R.id.home -> onBackPressedDispatcher.onBackPressed()
             R.id.action_view_settings -> ViewSettingsDialog.show(this) { newSettings ->
                 val needsReload = settings?.let {
-                    it.showHidden != newSettings.showHidden || it.recognizeNoMedia != newSettings.recognizeNoMedia
+                    it.showHidden != newSettings.showHidden ||
+                        it.recognizeNoMedia != newSettings.recognizeNoMedia ||
+                        it.showAndroidFolder != newSettings.showAndroidFolder
                 } ?: true
                 settings = newSettings
                 if (needsReload) reload() else render()
@@ -709,9 +711,14 @@ class MainActivity : AppCompatActivity() {
                 try {
                     pendingRename = null
                     updateDisplayName(video, newName)
-                } catch (e: RecoverableSecurityException) {
-                    pendingRename = video to newName
-                    renameLauncher.launch(IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build())
+                } catch (e: SecurityException) {
+                    // Android 10 asks the user before letting the app change a file it didn't create.
+                    if (e is RecoverableSecurityException) {
+                        pendingRename = video to newName
+                        renameLauncher.launch(IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build())
+                    } else {
+                        toast(R.string.rename_failed)
+                    }
                 }
             }
             else -> {
@@ -732,8 +739,10 @@ class MainActivity : AppCompatActivity() {
         val values = ContentValues().apply { put(MediaStore.Video.Media.DISPLAY_NAME, newName) }
         val changed = try {
             contentResolver.update(video.uri, values, null, null) > 0
-        } catch (e: RecoverableSecurityException) {
-            throw e
+        } catch (e: SecurityException) {
+            // Android 10 may ask for permission first; performRename handles that.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && e is RecoverableSecurityException) throw e
+            false
         } catch (e: Exception) {
             false
         }

@@ -20,7 +20,7 @@ jobs:
       - name: Build debug APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug lintDebug
 
       - uses: actions/upload-artifact@v4
         with:

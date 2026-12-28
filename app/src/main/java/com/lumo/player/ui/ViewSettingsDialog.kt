@@ -158,9 +158,11 @@ object ViewSettingsDialog {
         val lengthOverThumb = root.findViewById<MaterialSwitch>(R.id.switchLengthOverThumb)
         val showHidden = root.findViewById<MaterialSwitch>(R.id.switchShowHidden)
         val noMedia = root.findViewById<MaterialSwitch>(R.id.switchNoMedia)
+        val androidFolder = root.findViewById<MaterialSwitch>(R.id.switchAndroidFolder)
         lengthOverThumb.isChecked = start.lengthOverThumbnail
         showHidden.isChecked = start.showHidden
         noMedia.isChecked = start.recognizeNoMedia
+        androidFolder.isChecked = start.showAndroidFolder
 
         // Collapsible sections.
         fun expander(header: Int, arrow: Int, body: View) {
@@ -187,6 +189,7 @@ object ViewSettingsDialog {
                     lengthOverThumbnail = lengthOverThumb.isChecked,
                     showHidden = showHidden.isChecked,
                     recognizeNoMedia = noMedia.isChecked,
+                    showAndroidFolder = androidFolder.isChecked,
                 )
                 Prefs.setViewSettings(context, result)
                 onDone(result)

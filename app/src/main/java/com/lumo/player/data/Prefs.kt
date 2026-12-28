@@ -15,6 +15,7 @@ data class ViewSettings(
     val lengthOverThumbnail: Boolean,
     val showHidden: Boolean,
     val recognizeNoMedia: Boolean,
+    val showAndroidFolder: Boolean,
 ) {
     fun has(field: Int): Boolean = fields and field != 0
 }
@@ -64,6 +65,7 @@ object Prefs {
     private const val KEY_LENGTH_OVER_THUMB = "length_over_thumb"
     private const val KEY_SHOW_HIDDEN = "show_hidden"
     private const val KEY_NOMEDIA = "recognize_nomedia"
+    private const val KEY_ANDROID_FOLDER = "show_android_folder"
     private const val KEY_BRIGHTNESS = "brightness"
     private const val KEY_RESIZE = "resize_mode"
     private const val KEY_SUBTITLE_SIZE = "subtitle_size"
@@ -97,6 +99,7 @@ object Prefs {
             lengthOverThumbnail = s.getBoolean(KEY_LENGTH_OVER_THUMB, true),
             showHidden = s.getBoolean(KEY_SHOW_HIDDEN, false),
             recognizeNoMedia = s.getBoolean(KEY_NOMEDIA, true),
+            showAndroidFolder = s.getBoolean(KEY_ANDROID_FOLDER, false),
         )
     }
 
@@ -110,6 +113,7 @@ object Prefs {
             .putBoolean(KEY_LENGTH_OVER_THUMB, v.lengthOverThumbnail)
             .putBoolean(KEY_SHOW_HIDDEN, v.showHidden)
             .putBoolean(KEY_NOMEDIA, v.recognizeNoMedia)
+            .putBoolean(KEY_ANDROID_FOLDER, v.showAndroidFolder)
             .apply()
     }
 

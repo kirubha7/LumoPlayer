@@ -56,8 +56,6 @@
     <string name="close">Close</string>
     <string name="play_next">Play next</string>
     <string name="screen_locked">Screen locked</string>
-    <string name="brightness_value">Brightness %1$d%%</string>
-    <string name="volume_value">Volume %1$d%%</string>
     <string name="zoom_value">Zoom %1$d%%</string>
     <string name="resize_fit">Fit to screen</string>
     <string name="resize_stretch">Stretch</string>
@@ -177,4 +175,8 @@
     <string name="info_frame_rate">Frame rate: %1$s</string>
     <string name="info_type">Type: %1$s</string>
     <string name="info_last_played">Last played: %1$s</string>
+    <string name="brightness">Brightness</string>
+    <string name="volume">Volume</string>
+    <string name="folder_summary">%1$s  •  %2$s</string>
+    <string name="show_android_folder">Show videos in the Android system folder</string>
 </resources>

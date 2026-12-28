@@ -172,6 +172,11 @@
                 android:id="@+id/switchNoMedia"
                 style="@style/DialogSwitch"
                 android:text="@string/recognize_nomedia" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchAndroidFolder"
+                style="@style/DialogSwitch"
+                android:text="@string/show_android_folder" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

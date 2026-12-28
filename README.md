@@ -16,7 +16,9 @@ can't play a file.
   - Sort by title, date, played time, status, length, size, resolution, path, frame rate or type, in either order
   - Fields: choose which details each video shows (thumbnail, length, file extension, played time,
     resolution, frame rate, path, size, date). The folder path is hidden unless "Path" is ticked
-  - Advanced: length over thumbnail, show hidden files and folders, recognize .nomedia
+  - Advanced: length over thumbnail, show hidden files and folders, recognize .nomedia, and
+    show videos in the Android system folder (off by default, so app caches stay out of the list)
+- Folders show their video count and total size
 - Video menu as a bottom sheet: favourite, add to playlist, share, rename, properties, delete
 - Favourites and playlists appear at the top of the first screen
 - Thumbnails with a progress bar on videos you have started
@@ -24,7 +26,8 @@ can't play a file.
 - Shows up in "Open with" for video files in other apps
 
 **Player**
-- Swipe sideways to seek; swipe up/down on the left for brightness, on the right for volume
+- Swipe sideways to seek; swipe up/down on the left for brightness, on the right for volume,
+  with an animated level bar
 - Double tap left/right to jump 10 seconds, double tap the centre to play/pause
 - Pinch to zoom; fit / stretch / crop button
 - Resumes each video where you stopped
