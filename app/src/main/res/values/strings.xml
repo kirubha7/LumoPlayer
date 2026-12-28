@@ -178,4 +178,40 @@
     <string name="brightness">Brightness</string>
     <string name="volume">Volume</string>
     <string name="show_android_folder">Show videos in the Android system folder</string>
+
+    <!-- NEW label -->
+    <string name="new_label">NEW</string>
+    <string name="new_count">%1$d NEW</string>
+
+    <!-- Selection -->
+    <string name="selected_count">%1$d / %2$d selected</string>
+    <string name="selected">Selected</string>
+    <string name="clear_selection">Clear selection</string>
+    <string name="select_all">Select all</string>
+    <string name="play_selected">Play selected</string>
+    <string name="info_contains">Contains: %1$s</string>
+    <string name="info_total_size">Total size: %1$s (%2$s bytes)</string>
+    <string name="info_total_length">Total length: %1$s</string>
+    <string name="delete_confirm_many">Delete %1$d videos (%2$s) from this phone? This can\'t be undone.</string>
+    <plurals name="deleted_count">
+        <item quantity="one">Deleted %1$d video</item>
+        <item quantity="other">Deleted %1$d videos</item>
+    </plurals>
+
+    <!-- Dashboard -->
+    <string name="dashboard">Storage dashboard</string>
+    <string name="stat_videos">Videos</string>
+    <string name="stat_size">Total size</string>
+    <string name="stat_folders">Folders</string>
+    <string name="stat_length">Total length</string>
+    <string name="stat_new">New this week</string>
+    <string name="stat_watched">Watched</string>
+    <string name="top_folders">Top folders</string>
+    <string name="by_size">By size</string>
+    <string name="by_count">By videos</string>
+    <string name="file_types">File types</string>
+    <string name="largest_videos">Largest videos</string>
+    <string name="percent_of_total">%1$d%% of all video storage</string>
+    <string name="others">Others</string>
+    <string name="dashboard_empty">No videos to show yet.</string>
 </resources>

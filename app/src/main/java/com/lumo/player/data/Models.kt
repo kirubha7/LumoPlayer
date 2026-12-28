@@ -13,6 +13,8 @@ data class Video(
     val durationMs: Long,
     val sizeBytes: Long,
     val dateModifiedSec: Long,
+    /** When the file arrived on the phone (download, copy, recording). */
+    val dateAddedSec: Long,
     val width: Int,
     val height: Int,
 )

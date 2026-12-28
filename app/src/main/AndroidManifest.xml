@@ -29,6 +29,11 @@
         </activity>
 
         <activity
+            android:name=".DashboardActivity"
+            android:exported="false"
+            android:label="@string/dashboard" />
+
+        <activity
             android:name=".player.PlayerActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
             android:exported="true"

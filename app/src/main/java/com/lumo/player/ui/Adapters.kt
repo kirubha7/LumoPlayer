@@ -34,19 +34,45 @@ class LibraryAdapter(
     private val onGroupClick: (Entry.Group) -> Unit,
     private val onVideoClick: (Video) -> Unit,
     private val onVideoMore: (Video) -> Unit,
+    private val onVideoLongClick: (Video) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private var entries: List<Entry> = emptyList()
     private lateinit var settings: ViewSettings
     private lateinit var extras: VideoExtras
     private var favourites: Set<String> = emptySet()
+    private var selected: Set<String> = emptySet()
 
-    fun submit(entries: List<Entry>, settings: ViewSettings, extras: VideoExtras, favourites: Set<String>) {
+    fun submit(
+        entries: List<Entry>,
+        settings: ViewSettings,
+        extras: VideoExtras,
+        favourites: Set<String>,
+        selected: Set<String>,
+    ) {
         this.entries = entries
         this.settings = settings
         this.extras = extras
         this.favourites = favourites
+        this.selected = selected
         notifyDataSetChanged()
+    }
+
+    /** Redraws only the selection marks, without rebuilding the list. */
+    fun updateSelection(selected: Set<String>) {
+        this.selected = selected
+        notifyItemRangeChanged(0, entries.size, PAYLOAD_SELECTION)
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+        val entry = entries[position]
+        if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_SELECTION } &&
+            holder is VideoHolder && entry is Entry.Item
+        ) {
+            bindSelection(holder, entry.video)
+        } else {
+            onBindViewHolder(holder, position)
+        }
     }
 
     override fun getItemCount(): Int = entries.size
@@ -84,6 +110,8 @@ class LibraryAdapter(
         val totalBytes = group.videos.sumOf { it.sizeBytes }
         // Count as a plain grey label, size as a coloured label (green / amber / red by size).
         holder.chips.removeAllViews()
+        val newCount = group.videos.count { extras.isNew(it) }
+        if (newCount > 0) holder.chips.addView(newChip(context, context.getString(R.string.new_count, newCount)))
         holder.chips.addView(chip(context, countText))
         holder.chips.addView(sizeChip(context, totalBytes))
         holder.icon.setImageResource(
@@ -126,6 +154,7 @@ class LibraryAdapter(
 
         // Info chips, in the order of the Fields section.
         holder.chips.removeAllViews()
+        if (extras.isNew(video)) holder.chips.addView(newChip(context, context.getString(R.string.new_label)))
         if (key in favourites) holder.chips.addView(favouriteMark(context))
         if (s.has(Prefs.FIELD_LENGTH) && !lengthOnThumb && video.durationMs > 0L) {
             holder.chips.addView(chip(context, formatDuration(video.durationMs)))
@@ -165,10 +194,41 @@ class LibraryAdapter(
 
         holder.itemView.setOnClickListener { onVideoClick(video) }
         holder.itemView.setOnLongClickListener {
-            onVideoMore(video)
+            onVideoLongClick(video)
             true
         }
         holder.more.setOnClickListener { onVideoMore(video) }
+        bindSelection(holder, video)
+    }
+
+    private fun bindSelection(holder: VideoHolder, video: Video) {
+        val isSelected = video.uri.toString() in selected
+        val selecting = selected.isNotEmpty()
+        holder.itemView.isActivated = isSelected
+        holder.selectedMark.visibility = if (isSelected) View.VISIBLE else View.GONE
+        holder.thumbShade.visibility = if (isSelected) View.VISIBLE else View.GONE
+        // While selecting, the menu button would only get in the way.
+        holder.more.visibility = if (selecting) View.INVISIBLE else View.VISIBLE
+    }
+
+    /** A bold red "NEW" label. */
+    private fun newChip(context: Context, text: String): TextView {
+        val density = context.resources.displayMetrics.density
+        return TextView(context).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.WHITE)
+            letterSpacing = 0.05f
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(context.getColor(R.color.new_label))
+                cornerRadius = 4f * density
+            }
+            val h = (6 * density).toInt()
+            val v = (2 * density).toInt()
+            setPadding(h, v, h, v)
+            maxLines = 1
+        }
     }
 
     private fun chip(context: Context, text: String): TextView {
@@ -237,6 +297,8 @@ class LibraryAdapter(
         val chips: FlowLayout = view.findViewById(R.id.chips)
         val path: TextView = view.findViewById(R.id.path)
         val more: View = view.findViewById(R.id.more)
+        val selectedMark: View = view.findViewById(R.id.selectedMark)
+        val thumbShade: View = view.findViewById(R.id.thumbShade)
 
         init {
             // Rounds the thumbnail corners (the frame's background is a rounded rectangle).
@@ -250,6 +312,7 @@ class LibraryAdapter(
         private const val TYPE_VIDEO_LIST = 2
         private const val TYPE_VIDEO_GRID = 3
         private const val GB = 1_000_000_000L
+        private const val PAYLOAD_SELECTION = "selection"
 
         /** 1920×1080 -> "1080p", 3840×2160 -> "4K". */
         fun resolutionLabel(width: Int, height: Int): String {

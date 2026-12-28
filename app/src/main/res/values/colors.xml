@@ -6,8 +6,19 @@
     <color name="thumb_placeholder">#33808080</color>
     <color name="chip_background">#26808080</color>
     <color name="favourite">#E53950</color>
+    <color name="new_label">#E5364B</color>
+    <color name="selection_shade">#802962FF</color>
+    <color name="row_selected">#332962FF</color>
     <!-- Folder size labels: under 1 GB, 1–5 GB, 5 GB and over -->
     <color name="size_small">#2E9E5B</color>
     <color name="size_medium">#C77C02</color>
     <color name="size_large">#D14343</color>
+    <!-- Dashboard series colours (top folders, file types); "others" is grey -->
+    <color name="series_1">#4F7BF7</color>
+    <color name="series_2">#2EAD6B</color>
+    <color name="series_3">#F2A33A</color>
+    <color name="series_4">#E0567A</color>
+    <color name="series_5">#9A6CE8</color>
+    <color name="series_6">#2BB5C4</color>
+    <color name="series_others">#8A8F98</color>
 </resources>

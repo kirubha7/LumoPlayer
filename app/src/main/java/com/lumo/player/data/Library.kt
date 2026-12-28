@@ -45,6 +45,17 @@ class VideoExtras(
     }
 
     fun lastPlayed(video: Video): Long = lastPlayed[key(video)] ?: 0L
+
+    /** "NEW": arrived on the phone in the last [NEW_DAYS] days and never opened in the app. */
+    fun isNew(video: Video, nowSec: Long = System.currentTimeMillis() / 1000L): Boolean {
+        val k = key(video)
+        if (k in lastPlayed || k in finished || (positions[k] ?: 0L) > 0L) return false
+        return video.dateAddedSec > 0L && nowSec - video.dateAddedSec <= NEW_DAYS * 24L * 3600L
+    }
+
+    companion object {
+        const val NEW_DAYS = 7
+    }
     fun frameRate(video: Video): Float = frameRates[video.id] ?: 0f
 }
 

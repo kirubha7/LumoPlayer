@@ -29,6 +29,7 @@ object VideoRepository {
             MediaStore.Video.Media.DURATION,
             MediaStore.Video.Media.SIZE,
             MediaStore.Video.Media.DATE_MODIFIED,
+            MediaStore.Video.Media.DATE_ADDED,
             MediaStore.Video.Media.WIDTH,
             MediaStore.Video.Media.HEIGHT,
         )
@@ -49,6 +50,7 @@ object VideoRepository {
             val durationCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
             val sizeCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
             val dateCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)
+            val addedCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
             val widthCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.WIDTH)
             val heightCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.HEIGHT)
 
@@ -73,6 +75,7 @@ object VideoRepository {
                     durationMs = c.getLong(durationCol),
                     sizeBytes = c.getLong(sizeCol),
                     dateModifiedSec = c.getLong(dateCol),
+                    dateAddedSec = c.getLong(addedCol).takeIf { it > 0L } ?: c.getLong(dateCol),
                     width = c.getInt(widthCol),
                     height = c.getInt(heightCol),
                 )

@@ -16,6 +16,12 @@
         app:showAsAction="always" />
 
     <item
+        android:id="@+id/action_dashboard"
+        android:icon="@drawable/ic_pie"
+        android:title="@string/dashboard"
+        app:showAsAction="ifRoom" />
+
+    <item
         android:id="@+id/action_open_url"
         android:title="@string/open_url"
         app:showAsAction="never" />

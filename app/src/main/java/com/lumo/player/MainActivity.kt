@@ -46,6 +46,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.lumo.player.data.Entry
 import com.lumo.player.data.FrameRates
 import com.lumo.player.data.Library
+import com.lumo.player.data.LibraryLoader
 import com.lumo.player.data.PlayQueue
 import com.lumo.player.data.Prefs
 import com.lumo.player.data.QueueItem
@@ -97,7 +98,9 @@ class MainActivity : AppCompatActivity() {
     private var loadJob: Job? = null
     private var frameRateJob: Job? = null
 
-    private var pendingDelete: Video? = null
+    /** Videos still waiting to be deleted (Android 10 and older delete them one by one). */
+    private var pendingDelete: List<Video> = emptyList()
+    private var deletedCount = 0
     private var pendingRename: Pair<Video, String>? = null
 
     private val readPermission: String
@@ -133,24 +136,24 @@ class MainActivity : AppCompatActivity() {
     private val writePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (!granted) return@registerForActivityResult
-            pendingDelete?.let { performDelete(it) }
+            if (pendingDelete.isNotEmpty()) continueDelete()
             pendingRename?.let { (video, name) -> performRename(video, name) }
         }
 
     private val deleteLauncher =
         registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-            val video = pendingDelete
-            pendingDelete = null
-            if (result.resultCode == RESULT_OK) {
-                // Android 10 only grants access here; the delete itself still has to be done.
-                if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && video != null) {
-                    try {
-                        contentResolver.delete(video.uri, null, null)
-                    } catch (e: SecurityException) {
-                        toast(R.string.delete_failed)
-                    }
-                }
-                reload()
+            val ok = result.resultCode == RESULT_OK
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                // Android 11+: the system already deleted every file the user confirmed.
+                if (ok) deletedCount = pendingDelete.size
+                pendingDelete = emptyList()
+                finishDelete()
+            } else if (ok) {
+                // Android 10 only granted access to one file; carry on deleting.
+                continueDelete()
+            } else {
+                pendingDelete = emptyList()
+                finishDelete()
             }
         }
 
@@ -163,8 +166,15 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    /** Selected videos, by URI, in the order they were picked. */
+    private val selected = LinkedHashSet<String>()
+
     private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
+            if (selected.isNotEmpty()) {
+                clearSelection()
+                return
+            }
             if (location.isNotEmpty()) location.removeAt(location.size - 1)
             render()
         }
@@ -197,12 +207,14 @@ class MainActivity : AppCompatActivity() {
         adapter = LibraryAdapter(
             scope = lifecycleScope,
             onGroupClick = { group ->
+                selected.clear()
                 location += group.key
                 render()
                 list.scrollToPosition(0)
             },
-            onVideoClick = { video -> play(video) },
+            onVideoClick = { video -> if (selected.isNotEmpty()) toggleSelection(video) else play(video) },
             onVideoMore = { video -> showVideoSheet(video) },
+            onVideoLongClick = { video -> toggleSelection(video) },
         )
         layoutManager = GridLayoutManager(this, 1)
         list.layoutManager = layoutManager
@@ -212,10 +224,33 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, back)
 
         savedInstanceState?.getStringArrayList(STATE_LOCATION)?.let { location.addAll(it) }
+        if (savedInstanceState == null) openFolderFromIntent(intent)
 
         if (savedInstanceState == null && !hasReadPermission()) {
             permissionLauncher.launch(readPermission)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (openFolderFromIntent(intent)) render()
+    }
+
+    /** The dashboard can ask to open a folder: shown as a bucket or as a path, by view mode. */
+    private fun openFolderFromIntent(intent: Intent?): Boolean {
+        val bucket = intent?.getStringExtra(EXTRA_OPEN_BUCKET) ?: return false
+        val path = intent.getStringExtra(EXTRA_OPEN_PATH)
+        intent.removeExtra(EXTRA_OPEN_BUCKET)
+        selected.clear()
+        location.clear()
+        val mode = Prefs.viewSettings(this).viewMode
+        when {
+            mode == Prefs.VIEW_FOLDERS && path != null -> location += "d:$path"
+            mode == Prefs.VIEW_ALL_FOLDERS -> location += "b:$bucket"
+            // In "Files" mode there are no folders to open; the list shows everything.
+        }
+        return true
     }
 
     override fun onStart() {
@@ -246,21 +281,10 @@ class MainActivity : AppCompatActivity() {
         loadJob = lifecycleScope.launch {
             if (!loadedOnce) loading.visibility = View.VISIBLE
             val s = Prefs.viewSettings(this@MainActivity)
-            val loaded = withContext(Dispatchers.IO) {
-                val all = VideoRepository.loadVideos(applicationContext)
-                val noMedia = if (s.recognizeNoMedia) Library.findNoMediaDirs(all) else emptySet()
-                val visible = Library.filter(all, s.showHidden, s.showAndroidFolder, noMedia)
-                val history = Prefs.watchHistory(applicationContext)
-                val fps = FrameRates.cached(applicationContext, visible)
-                Triple(
-                    all,
-                    visible,
-                    VideoExtras(Prefs.allPositions(applicationContext), history.lastPlayed, history.finished, fps),
-                )
-            }
-            allVideos = loaded.first
-            videos = loaded.second
-            extras = loaded.third
+            val loaded = withContext(Dispatchers.IO) { LibraryLoader.load(applicationContext, s) }
+            allVideos = loaded.all
+            videos = loaded.visible
+            extras = loaded.extras
             settings = s
             favourites = Prefs.favourites(this@MainActivity)
             playlists = Prefs.playlists(this@MainActivity)
@@ -293,6 +317,106 @@ class MainActivity : AppCompatActivity() {
 
     private class Screen(val title: String, val entries: List<Entry>, val canGoBack: Boolean)
 
+    private var screenTitle = ""
+    private var screenCanGoBack = false
+    private var selectionMenuShown = false
+
+    /** Normal title, or "3 / 49 selected" with the total size while selecting. */
+    private fun updateToolbar() {
+        val bar = supportActionBar ?: return
+        val selecting = selected.isNotEmpty()
+        back.isEnabled = selecting || screenCanGoBack
+        if (selecting) {
+            val picked = selectedVideos()
+            bar.title = getString(R.string.selected_count, picked.size, shownVideos.size)
+            bar.subtitle = Formatter.formatShortFileSize(this, picked.sumOf { it.sizeBytes })
+            bar.setDisplayHomeAsUpEnabled(true)
+            bar.setHomeAsUpIndicator(R.drawable.ic_close)
+            bar.setHomeActionContentDescription(R.string.clear_selection)
+        } else {
+            bar.title = screenTitle
+            bar.subtitle = null
+            bar.setDisplayHomeAsUpEnabled(screenCanGoBack)
+            bar.setHomeAsUpIndicator(null)
+            bar.setHomeActionContentDescription(0)
+        }
+        if (selectionMenuShown != selecting) {
+            selectionMenuShown = selecting
+            invalidateOptionsMenu()
+        }
+    }
+
+    // ---------------------------------------------------------------- selection
+
+    private fun selectedVideos(): List<Video> = shownVideos.filter { it.uri.toString() in selected }
+
+    private fun toggleSelection(video: Video) {
+        val key = video.uri.toString()
+        if (!selected.remove(key)) selected += key
+        adapter.updateSelection(selected.toSet())
+        updateToolbar()
+    }
+
+    private fun clearSelection() {
+        selected.clear()
+        adapter.updateSelection(emptySet())
+        updateToolbar()
+    }
+
+    private fun selectAll() {
+        val all = shownVideos.map { it.uri.toString() }
+        if (selected.size == all.size) {
+            clearSelection()
+            return
+        }
+        selected.clear()
+        selected.addAll(all)
+        adapter.updateSelection(selected.toSet())
+        updateToolbar()
+    }
+
+    private fun showSelectionInfo() {
+        val picked = selectedVideos()
+        val bytes = picked.sumOf { it.sizeBytes }
+        val length = picked.sumOf { it.durationMs }
+        val lines = ArrayList<String>()
+        lines += getString(R.string.info_contains, resources.getQuantityString(R.plurals.video_count, picked.size, picked.size))
+        lines += getString(
+            R.string.info_total_size,
+            Formatter.formatFileSize(this, bytes),
+            java.text.NumberFormat.getIntegerInstance().format(bytes),
+        )
+        if (length > 0L) lines += getString(R.string.info_total_length, formatDuration(length))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.properties)
+            .setMessage(lines.joinToString("\n\n"))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun playSelection() {
+        val picked = selectedVideos()
+        if (picked.isEmpty()) return
+        PlayQueue.items = picked.map { QueueItem(it.uri, it.title, it.path) }
+        PlayQueue.startIndex = 0
+        clearSelection()
+        startActivity(
+            Intent(this, PlayerActivity::class.java)
+                .setData(picked[0].uri)
+                .putExtra(PlayerActivity.EXTRA_FROM_LIBRARY, true)
+        )
+    }
+
+    private fun shareSelection() {
+        val uris = ArrayList(selectedVideos().map { it.uri })
+        if (uris.isEmpty()) return
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE)
+            .setType("video/*")
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, getString(R.string.share)))
+    }
+
     private fun render() {
         val s = settings ?: Prefs.viewSettings(this).also { settings = it }
 
@@ -305,15 +429,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         val screen = buildScreen(s)
-        back.isEnabled = screen.canGoBack
-        supportActionBar?.setDisplayHomeAsUpEnabled(screen.canGoBack)
-        supportActionBar?.title = screen.title
+        screenTitle = screen.title
+        screenCanGoBack = screen.canGoBack
 
         val columns = if (s.grid) (resources.configuration.screenWidthDp / 170).coerceAtLeast(2) else 1
         if (layoutManager.spanCount != columns) layoutManager.spanCount = columns
 
         shownVideos = screen.entries.filterIsInstance<Entry.Item>().map { it.video }
-        adapter.submit(screen.entries, s, extras, favourites)
+        // Forget selected videos that are no longer listed (deleted, filtered out).
+        val listed = shownVideos.mapTo(HashSet()) { it.uri.toString() }
+        selected.retainAll(listed)
+        adapter.submit(screen.entries, s, extras, favourites, selected.toSet())
+        updateToolbar()
 
         if (loadedOnce && screen.entries.isEmpty()) {
             val message = when {
@@ -447,10 +574,19 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- toolbar
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        if (selected.isNotEmpty()) {
+            menuInflater.inflate(R.menu.selection, menu)
+            return true
+        }
         menuInflater.inflate(R.menu.main, menu)
         val searchItem = menu.findItem(R.id.action_search)
         val searchView = searchItem.actionView as SearchView
         searchView.queryHint = getString(R.string.search_hint)
+        if (query.isNotBlank()) {
+            // The menu was rebuilt (for example after selecting): keep the search open.
+            searchItem.expandActionView()
+            searchView.setQuery(query, false)
+        }
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(text: String?): Boolean {
                 searchView.clearFocus()
@@ -478,6 +614,12 @@ class MainActivity : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> onBackPressedDispatcher.onBackPressed()
+            R.id.action_select_all -> selectAll()
+            R.id.action_selection_play -> playSelection()
+            R.id.action_selection_info -> showSelectionInfo()
+            R.id.action_selection_share -> shareSelection()
+            R.id.action_selection_delete -> confirmDelete(selectedVideos())
+            R.id.action_dashboard -> startActivity(Intent(this, DashboardActivity::class.java))
             R.id.action_view_settings -> ViewSettingsDialog.show(this) { newSettings ->
                 val needsReload = settings?.let {
                     it.showHidden != newSettings.showHidden ||
@@ -582,7 +724,7 @@ class MainActivity : AppCompatActivity() {
         row(R.drawable.ic_share, R.string.share) { share(video) }
         row(R.drawable.ic_edit, R.string.rename) { showRenameDialog(video) }
         row(R.drawable.ic_info, R.string.properties) { showInfo(video) }
-        row(R.drawable.ic_delete, R.string.delete) { confirmDelete(video) }
+        row(R.drawable.ic_delete, R.string.delete) { confirmDelete(listOf(video)) }
 
         sheet.setContentView(view)
         sheet.show()
@@ -779,24 +921,35 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- delete
 
-    private fun confirmDelete(video: Video) {
+    private fun confirmDelete(videos: List<Video>) {
+        if (videos.isEmpty()) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // Android 11+ shows its own confirmation dialog.
-            performDelete(video)
+            // Android 11+ shows its own confirmation dialog for all the files at once.
+            performDelete(videos)
             return
+        }
+        val message = if (videos.size == 1) {
+            getString(R.string.delete_confirm, videos[0].title)
+        } else {
+            getString(
+                R.string.delete_confirm_many,
+                videos.size,
+                Formatter.formatShortFileSize(this, videos.sumOf { it.sizeBytes }),
+            )
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.delete)
-            .setMessage(getString(R.string.delete_confirm, video.title))
-            .setPositiveButton(R.string.delete) { _, _ -> performDelete(video) }
+            .setMessage(message)
+            .setPositiveButton(R.string.delete) { _, _ -> performDelete(videos) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 
-    private fun performDelete(video: Video) {
-        pendingDelete = video
+    private fun performDelete(videos: List<Video>) {
+        pendingDelete = videos
+        deletedCount = 0
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val request = MediaStore.createDeleteRequest(contentResolver, listOf(video.uri))
+            val request = MediaStore.createDeleteRequest(contentResolver, videos.map { it.uri })
             deleteLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
             return
         }
@@ -807,28 +960,50 @@ class MainActivity : AppCompatActivity() {
             writePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             return
         }
-        try {
-            contentResolver.delete(video.uri, null, null)
-            pendingDelete = null
-            reload()
-        } catch (e: SecurityException) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && e is RecoverableSecurityException) {
-                // Android 10: ask the user to allow changing this file, then delete (see deleteLauncher).
-                deleteLauncher.launch(
-                    IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build()
-                )
-            } else {
-                pendingDelete = null
-                toast(R.string.delete_failed)
+        continueDelete()
+    }
+
+    /** Android 10 and older: deletes the waiting files one by one. */
+    private fun continueDelete() {
+        while (pendingDelete.isNotEmpty()) {
+            val video = pendingDelete.first()
+            try {
+                if (contentResolver.delete(video.uri, null, null) > 0) deletedCount++
+                pendingDelete = pendingDelete.drop(1)
+            } catch (e: SecurityException) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && e is RecoverableSecurityException) {
+                    // Android 10: ask the user to allow changing this file; deleteLauncher resumes.
+                    deleteLauncher.launch(
+                        IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build()
+                    )
+                    return
+                }
+                pendingDelete = pendingDelete.drop(1)
             }
         }
+        finishDelete()
+    }
+
+    private fun finishDelete() {
+        if (deletedCount > 0) {
+            Toast.makeText(
+                this,
+                resources.getQuantityString(R.plurals.deleted_count, deletedCount, deletedCount),
+                Toast.LENGTH_SHORT,
+            ).show()
+            selected.clear()
+            reload()
+        }
+        deletedCount = 0
     }
 
     private fun toast(message: Int) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
-    private companion object {
-        const val STATE_LOCATION = "location"
+    companion object {
+        const val EXTRA_OPEN_BUCKET = "com.lumo.player.OPEN_BUCKET"
+        const val EXTRA_OPEN_PATH = "com.lumo.player.OPEN_PATH"
+        private const val STATE_LOCATION = "location"
     }
 }

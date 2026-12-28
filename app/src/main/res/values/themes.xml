@@ -79,4 +79,17 @@
         <item name="android:textSize">15sp</item>
     </style>
 
+    <style name="DashboardCard" parent="Widget.Material3.CardView.Filled">
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="cardCornerRadius">16dp</item>
+    </style>
+
+    <style name="DashboardCardTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+
 </resources>
