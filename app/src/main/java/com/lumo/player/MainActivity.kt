@@ -2,22 +2,28 @@ package com.lumo.player
 
 import android.Manifest
 import android.app.RecoverableSecurityException
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.Settings
 import android.text.InputType
-import android.text.format.DateFormat
+import android.text.format.DateUtils
 import android.text.format.Formatter
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -26,34 +32,45 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.lumo.player.data.Folder
+import com.lumo.player.data.Entry
+import com.lumo.player.data.FrameRates
+import com.lumo.player.data.Library
 import com.lumo.player.data.PlayQueue
 import com.lumo.player.data.Prefs
 import com.lumo.player.data.QueueItem
 import com.lumo.player.data.Video
+import com.lumo.player.data.VideoExtras
 import com.lumo.player.data.VideoRepository
+import com.lumo.player.data.ViewSettings
 import com.lumo.player.player.PlayerActivity
-import com.lumo.player.ui.FolderAdapter
-import com.lumo.player.ui.VideoAdapter
+import com.lumo.player.ui.LibraryAdapter
+import com.lumo.player.ui.ViewSettingsDialog
 import com.lumo.player.util.formatDuration
-import java.util.Date
+import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The library: folders that contain videos, then the videos inside a folder. */
+/**
+ * The library. What it lists depends on the view mode:
+ *  - All folders: every folder that holds videos, then the videos inside one
+ *  - Files: every video in one list
+ *  - Folders: the real folder tree, starting at the phone's storage
+ * Favourites and playlists appear at the top of the first screen.
+ */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var toolbar: MaterialToolbar
@@ -62,20 +79,26 @@ class MainActivity : AppCompatActivity() {
     private lateinit var emptyText: TextView
     private lateinit var grantButton: Button
     private lateinit var loading: ProgressBar
+    private lateinit var adapter: LibraryAdapter
+    private lateinit var layoutManager: GridLayoutManager
 
+    private var settings: ViewSettings? = null
     private var allVideos: List<Video> = emptyList()
-    private var folders: List<Folder> = emptyList()
-    private var currentFolderId: String? = null
+    private var videos: List<Video> = emptyList() // after hidden / .nomedia filtering
+    private var extras = VideoExtras(emptyMap(), emptyMap(), emptySet(), emptyMap())
+    private var favourites: Set<String> = emptySet()
+    private var playlists: Map<String, List<String>> = emptyMap()
+
+    /** Where the user has navigated: keys such as "b:<bucket>", "d:<path>", "fav", "pl:<name>". */
+    private val location = ArrayList<String>()
+    private var shownVideos: List<Video> = emptyList()
     private var query: String = ""
     private var loadedOnce = false
     private var loadJob: Job? = null
+    private var frameRateJob: Job? = null
+
     private var pendingDelete: Video? = null
-
-    /** What the list is showing right now, so we only swap adapter/layout when it changes. */
-    private var shownMode = MODE_NONE
-
-    private lateinit var folderAdapter: FolderAdapter
-    private lateinit var videoAdapter: VideoAdapter
+    private var pendingRename: Pair<Video, String>? = null
 
     private val readPermission: String
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -106,10 +129,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    /** Android 9 and older: permission to change files, for delete and rename. */
     private val writePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            val video = pendingDelete
-            if (granted && video != null) performDelete(video)
+            if (!granted) return@registerForActivityResult
+            pendingDelete?.let { performDelete(it) }
+            pendingRename?.let { (video, name) -> performRename(video, name) }
         }
 
     private val deleteLauncher =
@@ -129,9 +154,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-    private val backToFolders = object : OnBackPressedCallback(false) {
+    private val renameLauncher =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            val pending = pendingRename
+            pendingRename = null
+            if (result.resultCode == RESULT_OK && pending != null) {
+                updateDisplayName(pending.first, pending.second)
+            }
+        }
+
+    private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            currentFolderId = null
+            if (location.isNotEmpty()) location.removeAt(location.size - 1)
             render()
         }
     }
@@ -160,20 +194,24 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        folderAdapter = FolderAdapter { folder ->
-            currentFolderId = folder.id
-            render()
-        }
-        videoAdapter = VideoAdapter(
+        adapter = LibraryAdapter(
             scope = lifecycleScope,
-            onClick = { videos, index -> play(videos, index) },
-            onMore = { anchor, video -> showVideoMenu(anchor, video) },
+            onGroupClick = { group ->
+                location += group.key
+                render()
+                list.scrollToPosition(0)
+            },
+            onVideoClick = { video -> play(video) },
+            onVideoMore = { video -> showVideoSheet(video) },
         )
+        layoutManager = GridLayoutManager(this, 1)
+        list.layoutManager = layoutManager
+        list.adapter = adapter
 
         grantButton.setOnClickListener { requestReadPermission() }
-        onBackPressedDispatcher.addCallback(this, backToFolders)
+        onBackPressedDispatcher.addCallback(this, back)
 
-        currentFolderId = savedInstanceState?.getString(STATE_FOLDER)
+        savedInstanceState?.getStringArrayList(STATE_LOCATION)?.let { location.addAll(it) }
 
         if (savedInstanceState == null && !hasReadPermission()) {
             permissionLauncher.launch(readPermission)
@@ -188,7 +226,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putString(STATE_FOLDER, currentFolderId)
+        outState.putStringArrayList(STATE_LOCATION, ArrayList(location))
     }
 
     // ---------------------------------------------------------------- permission
@@ -201,52 +239,203 @@ class MainActivity : AppCompatActivity() {
         permissionLauncher.launch(readPermission)
     }
 
-    // ---------------------------------------------------------------- loading and showing
+    // ---------------------------------------------------------------- loading
 
     private fun reload() {
         loadJob?.cancel()
         loadJob = lifecycleScope.launch {
             if (!loadedOnce) loading.visibility = View.VISIBLE
-            val videos = withContext(Dispatchers.IO) {
-                VideoRepository.loadVideos(applicationContext)
+            val s = Prefs.viewSettings(this@MainActivity)
+            val loaded = withContext(Dispatchers.IO) {
+                val all = VideoRepository.loadVideos(applicationContext)
+                val noMedia = if (s.recognizeNoMedia) Library.findNoMediaDirs(all) else emptySet()
+                val visible = Library.filter(all, s.showHidden, noMedia)
+                val history = Prefs.watchHistory(applicationContext)
+                val fps = FrameRates.cached(applicationContext, visible)
+                Triple(
+                    all,
+                    visible,
+                    VideoExtras(Prefs.allPositions(applicationContext), history.lastPlayed, history.finished, fps),
+                )
             }
-            allVideos = videos
-            folders = VideoRepository.groupIntoFolders(videos)
+            allVideos = loaded.first
+            videos = loaded.second
+            extras = loaded.third
+            settings = s
+            favourites = Prefs.favourites(this@MainActivity)
+            playlists = Prefs.playlists(this@MainActivity)
             loadedOnce = true
             loading.visibility = View.GONE
             render()
+            measureFrameRatesIfNeeded()
         }
     }
 
-    private fun render() {
-        val folder = folders.firstOrNull { it.id == currentFolderId }
-        if (loadedOnce && folder == null) currentFolderId = null
-        val searching = query.isNotBlank()
+    /** Frame rates are slow to read, so they are measured only when shown or sorted by. */
+    private fun measureFrameRatesIfNeeded() {
+        val s = settings ?: return
+        if (!s.has(Prefs.FIELD_FRAME_RATE) && s.sortKey != Prefs.SORT_FRAME_RATE) return
+        if (frameRateJob?.isActive == true) return
+        val targets = videos
+        frameRateJob = lifecycleScope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                if (!FrameRates.measureMissing(applicationContext, targets)) null
+                else FrameRates.cached(applicationContext, targets)
+            }
+            if (updated != null) {
+                extras = VideoExtras(extras.positions, extras.lastPlayed, extras.finished, updated)
+                render()
+            }
+        }
+    }
 
-        backToFolders.isEnabled = folder != null && !searching
-        supportActionBar?.setDisplayHomeAsUpEnabled(folder != null && !searching)
-        supportActionBar?.title = if (folder != null && !searching) folder.name else getString(R.string.app_name)
+    // ---------------------------------------------------------------- building the list
+
+    private class Screen(val title: String, val entries: List<Entry>, val canGoBack: Boolean)
+
+    private fun render() {
+        val s = settings ?: Prefs.viewSettings(this).also { settings = it }
 
         if (!hasReadPermission()) {
+            back.isEnabled = false
+            supportActionBar?.setDisplayHomeAsUpEnabled(false)
+            supportActionBar?.title = getString(R.string.app_name)
             showEmpty(getString(R.string.permission_needed), showGrant = true)
             return
         }
 
-        when {
-            searching -> {
-                val matches = allVideos.filter { it.title.contains(query.trim(), ignoreCase = true) }
-                showVideos(sorted(matches))
-                if (matches.isEmpty()) showEmpty(getString(R.string.no_results), showGrant = false)
+        val screen = buildScreen(s)
+        back.isEnabled = screen.canGoBack
+        supportActionBar?.setDisplayHomeAsUpEnabled(screen.canGoBack)
+        supportActionBar?.title = screen.title
+
+        val columns = if (s.grid) (resources.configuration.screenWidthDp / 170).coerceAtLeast(2) else 1
+        if (layoutManager.spanCount != columns) layoutManager.spanCount = columns
+
+        shownVideos = screen.entries.filterIsInstance<Entry.Item>().map { it.video }
+        adapter.submit(screen.entries, s, extras, favourites)
+
+        if (loadedOnce && screen.entries.isEmpty()) {
+            val message = when {
+                query.isNotBlank() -> R.string.no_results
+                location.isEmpty() -> R.string.no_videos
+                else -> R.string.folder_empty
             }
-            folder != null -> showVideos(sorted(folder.videos))
-            else -> {
-                showFolders()
-                if (loadedOnce && folders.isEmpty()) {
-                    showEmpty(getString(R.string.no_videos), showGrant = false)
+            showEmpty(getString(message), showGrant = false)
+        } else {
+            emptyView.visibility = View.GONE
+            list.visibility = View.VISIBLE
+        }
+    }
+
+    private fun buildScreen(s: ViewSettings): Screen {
+        val appName = getString(R.string.app_name)
+
+        if (query.isNotBlank()) {
+            val needle = query.trim()
+            val matches = videos.filter { it.title.contains(needle, ignoreCase = true) }
+            return Screen(appName, items(sort(matches, s)), canGoBack = false)
+        }
+
+        // Drop locations that no longer exist (folder emptied, playlist deleted, view mode changed).
+        while (location.isNotEmpty() && groupVideos(location.last(), s) == null) {
+            location.removeAt(location.size - 1)
+        }
+
+        val here = location.lastOrNull()
+        if (here == null) {
+            return Screen(appName, specialGroups() + rootEntries(s), canGoBack = false)
+        }
+        val title = titleFor(here)
+        val entries: List<Entry> = when {
+            here.startsWith("d:") -> {
+                val dir = here.substring(2)
+                Library.sortGroups(Library.childDirs(videos, dir), s.sortKey, s.descending, extras) +
+                    items(sort(Library.videosDirectlyIn(videos, dir), s))
+            }
+            here.startsWith("pl:") -> items(groupVideos(here, s).orEmpty()) // keeps the playlist's order
+            else -> items(sort(groupVideos(here, s).orEmpty(), s))
+        }
+        return Screen(title, entries, canGoBack = true)
+    }
+
+    private fun rootEntries(s: ViewSettings): List<Entry> = when (s.viewMode) {
+        Prefs.VIEW_FILES -> items(sort(videos, s))
+        Prefs.VIEW_FOLDERS -> {
+            val roots = Library.roots(videos)
+            if (roots.size == 1) {
+                // Only the phone's own storage: open it directly.
+                val dir = roots[0]
+                Library.sortGroups(Library.childDirs(videos, dir), s.sortKey, s.descending, extras) +
+                    items(sort(Library.videosDirectlyIn(videos, dir), s))
+            } else {
+                roots.map { root ->
+                    Entry.Group(
+                        "d:$root",
+                        Library.rootName(root),
+                        root,
+                        videos.filter { it.path?.startsWith("$root/") == true },
+                        Entry.KIND_FOLDER,
+                    )
                 }
             }
         }
+        else -> Library.sortGroups(bucketGroups(), s.sortKey, s.descending, extras)
     }
+
+    private fun bucketGroups(): List<Entry.Group> =
+        VideoRepository.groupIntoFolders(videos).map {
+            Entry.Group("b:${it.id}", it.name, it.path, it.videos, Entry.KIND_FOLDER)
+        }
+
+    /** Favourites and playlists, shown at the top of the first screen. */
+    private fun specialGroups(): List<Entry> {
+        val byKey = videos.associateBy { it.uri.toString() }
+        val out = ArrayList<Entry>()
+        val favVideos = favourites.mapNotNull { byKey[it] }
+        if (favVideos.isNotEmpty()) {
+            out += Entry.Group("fav", getString(R.string.favourites), null, favVideos, Entry.KIND_FAVOURITES)
+        }
+        for ((name, keys) in playlists) {
+            out += Entry.Group("pl:$name", name, null, keys.mapNotNull { byKey[it] }, Entry.KIND_PLAYLIST)
+        }
+        return out
+    }
+
+    /** The videos behind a location key, or null when it no longer exists. */
+    private fun groupVideos(key: String, s: ViewSettings): List<Video>? {
+        val byKey by lazy { videos.associateBy { it.uri.toString() } }
+        return when {
+            key == "fav" -> favourites.mapNotNull { byKey[it] }.takeIf { it.isNotEmpty() }
+            key.startsWith("pl:") -> playlists[key.substring(3)]?.mapNotNull { byKey[it] }
+            key.startsWith("b:") -> videos.filter { it.folderId == key.substring(2) }.takeIf {
+                it.isNotEmpty() && s.viewMode == Prefs.VIEW_ALL_FOLDERS
+            }
+            key.startsWith("d:") -> {
+                val dir = key.substring(2)
+                videos.filter { it.path?.startsWith("$dir/") == true }.takeIf {
+                    it.isNotEmpty() && s.viewMode == Prefs.VIEW_FOLDERS
+                }
+            }
+            else -> null
+        }
+    }
+
+    private fun titleFor(key: String): String = when {
+        key == "fav" -> getString(R.string.favourites)
+        key.startsWith("pl:") -> key.substring(3)
+        key.startsWith("b:") -> videos.firstOrNull { it.folderId == key.substring(2) }?.folderName ?: ""
+        key.startsWith("d:") -> {
+            val dir = key.substring(2)
+            if (Library.storageRoot("$dir/x") == dir) Library.rootName(dir) else dir.substringAfterLast('/')
+        }
+        else -> getString(R.string.app_name)
+    }
+
+    private fun items(list: List<Video>): List<Entry> = list.map { Entry.Item(it) }
+
+    private fun sort(list: List<Video>, s: ViewSettings): List<Video> =
+        Library.sortVideos(list, s.sortKey, s.descending, extras)
 
     private fun showEmpty(message: String, showGrant: Boolean) {
         list.visibility = View.GONE
@@ -255,43 +444,7 @@ class MainActivity : AppCompatActivity() {
         grantButton.visibility = if (showGrant) View.VISIBLE else View.GONE
     }
 
-    private fun showFolders() {
-        emptyView.visibility = View.GONE
-        list.visibility = View.VISIBLE
-        if (shownMode != MODE_FOLDERS) {
-            list.layoutManager = LinearLayoutManager(this)
-            list.adapter = folderAdapter
-            shownMode = MODE_FOLDERS
-        }
-        folderAdapter.submit(folders)
-    }
-
-    private fun showVideos(videos: List<Video>) {
-        emptyView.visibility = View.GONE
-        list.visibility = View.VISIBLE
-        val grid = Prefs.gridMode(this)
-        val mode = if (grid) MODE_VIDEO_GRID else MODE_VIDEO_LIST
-        if (shownMode != mode) {
-            list.layoutManager = if (grid) {
-                val columns = (resources.configuration.screenWidthDp / 170).coerceAtLeast(2)
-                GridLayoutManager(this, columns)
-            } else {
-                LinearLayoutManager(this)
-            }
-            list.adapter = videoAdapter
-            shownMode = mode
-        }
-        videoAdapter.submit(videos, grid, Prefs.allPositions(this))
-    }
-
-    private fun sorted(videos: List<Video>): List<Video> = when (Prefs.sortMode(this)) {
-        Prefs.SORT_DATE -> videos.sortedByDescending { it.dateModifiedSec }
-        Prefs.SORT_SIZE -> videos.sortedByDescending { it.sizeBytes }
-        Prefs.SORT_DURATION -> videos.sortedByDescending { it.durationMs }
-        else -> videos.sortedBy { it.title.lowercase() }
-    }
-
-    // ---------------------------------------------------------------- toolbar menu
+    // ---------------------------------------------------------------- toolbar
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.main, menu)
@@ -322,31 +475,16 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        val sortItem = when (Prefs.sortMode(this)) {
-            Prefs.SORT_DATE -> R.id.sort_date
-            Prefs.SORT_SIZE -> R.id.sort_size
-            Prefs.SORT_DURATION -> R.id.sort_duration
-            else -> R.id.sort_name
-        }
-        menu.findItem(sortItem)?.isChecked = true
-        menu.findItem(R.id.action_view_mode)?.setTitle(
-            if (Prefs.gridMode(this)) R.string.view_as_list else R.string.view_as_grid
-        )
-        return super.onPrepareOptionsMenu(menu)
-    }
-
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> onBackPressedDispatcher.onBackPressed()
-            R.id.sort_name -> setSort(Prefs.SORT_NAME)
-            R.id.sort_date -> setSort(Prefs.SORT_DATE)
-            R.id.sort_size -> setSort(Prefs.SORT_SIZE)
-            R.id.sort_duration -> setSort(Prefs.SORT_DURATION)
-            R.id.action_view_mode -> {
-                Prefs.setGridMode(this, !Prefs.gridMode(this))
-                invalidateOptionsMenu()
-                render()
+            R.id.action_view_settings -> ViewSettingsDialog.show(this) { newSettings ->
+                val needsReload = settings?.let {
+                    it.showHidden != newSettings.showHidden || it.recognizeNoMedia != newSettings.recognizeNoMedia
+                } ?: true
+                settings = newSettings
+                if (needsReload) reload() else render()
+                measureFrameRatesIfNeeded()
             }
             R.id.action_open_url -> showOpenUrlDialog()
             R.id.action_refresh -> if (hasReadPermission()) reload() else requestReadPermission()
@@ -355,26 +493,15 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
-    private fun setSort(mode: Int) {
-        Prefs.setSortMode(this, mode)
-        invalidateOptionsMenu()
-        render()
-    }
-
     private fun showOpenUrlDialog() {
         val input = EditText(this).apply {
             hint = getString(R.string.url_hint)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine()
         }
-        val margin = (20 * resources.displayMetrics.density).toInt()
-        val container = FrameLayout(this).apply {
-            setPadding(margin, margin / 2, margin, 0)
-            addView(input)
-        }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.open_url)
-            .setView(container)
+            .setView(padded(input))
             .setPositiveButton(R.string.play) { _, _ ->
                 val text = input.text.toString().trim()
                 if (text.startsWith("http://") || text.startsWith("https://")) {
@@ -387,31 +514,122 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    // ---------------------------------------------------------------- video actions
+    private fun padded(view: View): View {
+        val margin = (20 * resources.displayMetrics.density).toInt()
+        return FrameLayout(this).apply {
+            setPadding(margin, margin / 2, margin, 0)
+            addView(view)
+        }
+    }
 
-    private fun play(videos: List<Video>, index: Int) {
-        PlayQueue.items = videos.map { QueueItem(it.uri, it.title, it.path) }
+    // ---------------------------------------------------------------- playing
+
+    /** Plays [video] with the rest of the current list queued after it, like MX Player. */
+    private fun play(video: Video) {
+        val queue = shownVideos.ifEmpty { listOf(video) }
+        val index = queue.indexOf(video).coerceAtLeast(0)
+        PlayQueue.items = queue.map { QueueItem(it.uri, it.title, it.path) }
         PlayQueue.startIndex = index
         startActivity(
             Intent(this, PlayerActivity::class.java)
-                .setData(videos[index].uri)
+                .setData(video.uri)
                 .putExtra(PlayerActivity.EXTRA_FROM_LIBRARY, true)
         )
     }
 
-    private fun showVideoMenu(anchor: View, video: Video) {
-        val popup = PopupMenu(this, anchor)
-        popup.menuInflater.inflate(R.menu.video_item, popup.menu)
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.video_play -> play(listOf(video), 0)
-                R.id.video_share -> share(video)
-                R.id.video_info -> showInfo(video)
-                R.id.video_delete -> confirmDelete(video)
+    // ---------------------------------------------------------------- video menu (bottom sheet)
+
+    private fun showVideoSheet(video: Video) {
+        val key = video.uri.toString()
+        val sheet = BottomSheetDialog(this)
+        val view = LayoutInflater.from(this).inflate(R.layout.sheet_video, null)
+        view.findViewById<TextView>(R.id.sheetTitle).text = Library.titleWithoutExtension(video)
+        val rows = view.findViewById<LinearLayout>(R.id.sheetItems)
+
+        fun row(icon: Int, label: Int, tint: Int? = null, action: () -> Unit) {
+            val item = LayoutInflater.from(this).inflate(R.layout.item_sheet_row, rows, false)
+            val iconView = item.findViewById<ImageView>(R.id.rowIcon)
+            iconView.setImageResource(icon)
+            iconView.imageTintList = ColorStateList.valueOf(
+                tint ?: MaterialColors.getColor(item, com.google.android.material.R.attr.colorOnSurface)
+            )
+            item.findViewById<TextView>(R.id.rowLabel).setText(label)
+            item.setOnClickListener {
+                sheet.dismiss()
+                action()
             }
-            true
+            rows.addView(item)
         }
-        popup.show()
+
+        val isFavourite = key in favourites
+        if (isFavourite) {
+            row(R.drawable.ic_favorite, R.string.remove_favourite, getColor(R.color.favourite)) { toggleFavourite(video) }
+        } else {
+            row(R.drawable.ic_favorite_border, R.string.favourite) { toggleFavourite(video) }
+        }
+        row(R.drawable.ic_playlist_add, R.string.add_to_playlist) { showAddToPlaylist(video) }
+        val here = location.lastOrNull()
+        if (here != null && here.startsWith("pl:") && query.isBlank()) {
+            val name = here.substring(3)
+            row(R.drawable.ic_remove, R.string.remove_from_playlist) {
+                Prefs.removeFromPlaylist(this, name, key)
+                playlists = Prefs.playlists(this)
+                render()
+            }
+        }
+        row(R.drawable.ic_share, R.string.share) { share(video) }
+        row(R.drawable.ic_edit, R.string.rename) { showRenameDialog(video) }
+        row(R.drawable.ic_info, R.string.properties) { showInfo(video) }
+        row(R.drawable.ic_delete, R.string.delete) { confirmDelete(video) }
+
+        sheet.setContentView(view)
+        sheet.show()
+    }
+
+    private fun toggleFavourite(video: Video) {
+        val added = Prefs.toggleFavourite(this, video.uri.toString())
+        favourites = Prefs.favourites(this)
+        toast(if (added) R.string.added_to_favourites else R.string.removed_from_favourites)
+        render()
+    }
+
+    private fun showAddToPlaylist(video: Video) {
+        val names = playlists.keys.toList()
+        val labels = (names + getString(R.string.new_playlist)).toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.add_to_playlist)
+            .setItems(labels) { _, which ->
+                if (which == names.size) showNewPlaylistDialog(video) else addToPlaylist(names[which], video)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showNewPlaylistDialog(video: Video) {
+        val input = EditText(this).apply {
+            hint = getString(R.string.playlist_name)
+            setSingleLine()
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.new_playlist)
+            .setView(padded(input))
+            .setPositiveButton(R.string.create) { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isNotEmpty()) addToPlaylist(name, video)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun addToPlaylist(name: String, video: Video) {
+        val added = Prefs.addToPlaylist(this, name, video.uri.toString())
+        playlists = Prefs.playlists(this)
+        Toast.makeText(
+            this,
+            getString(if (added) R.string.added_to_playlist else R.string.already_in_playlist, name),
+            Toast.LENGTH_SHORT,
+        ).show()
+        render()
     }
 
     private fun share(video: Video) {
@@ -431,9 +649,20 @@ class MainActivity : AppCompatActivity() {
         if (video.width > 0 && video.height > 0) {
             lines += getString(R.string.info_resolution, "${video.width}×${video.height}")
         }
+        val fps = extras.frameRate(video)
+        if (fps > 0f) lines += getString(R.string.info_frame_rate, getString(R.string.fps_value, fps.roundToInt()))
+        Library.extension(video).takeIf { it.isNotEmpty() }?.let {
+            lines += getString(R.string.info_type, it.uppercase())
+        }
         if (video.dateModifiedSec > 0L) {
-            val date = DateFormat.getMediumDateFormat(this).format(Date(video.dateModifiedSec * 1000L))
-            lines += getString(R.string.info_date, date)
+            lines += getString(R.string.info_date, LibraryAdapter.shortDate(this, video.dateModifiedSec * 1000L))
+        }
+        val played = extras.lastPlayed(video)
+        if (played > 0L) {
+            lines += getString(
+                R.string.info_last_played,
+                DateUtils.getRelativeTimeSpanString(played, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
+            )
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.properties)
@@ -441,6 +670,105 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }
+
+    // ---------------------------------------------------------------- rename
+
+    private fun showRenameDialog(video: Video) {
+        val extension = Library.extension(video)
+        val input = EditText(this).apply {
+            setText(Library.titleWithoutExtension(video))
+            setSingleLine()
+            selectAll()
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.rename)
+            .setView(padded(input))
+            .setPositiveButton(R.string.rename) { _, _ ->
+                val base = input.text.toString().trim()
+                if (base.isEmpty() || base.contains('/') || base.startsWith(".")) {
+                    toast(R.string.rename_invalid)
+                    return@setPositiveButton
+                }
+                val newName = if (extension.isEmpty()) base else "$base.$extension"
+                if (newName != video.title) performRename(video, newName)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        input.requestFocus()
+    }
+
+    private fun performRename(video: Video, newName: String) {
+        pendingRename = video to newName
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                // Android 11+: ask once for permission to change this file, then rename.
+                val request = MediaStore.createWriteRequest(contentResolver, listOf(video.uri))
+                renameLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+            }
+            Build.VERSION.SDK_INT == Build.VERSION_CODES.Q -> {
+                try {
+                    pendingRename = null
+                    updateDisplayName(video, newName)
+                } catch (e: RecoverableSecurityException) {
+                    pendingRename = video to newName
+                    renameLauncher.launch(IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build())
+                }
+            }
+            else -> {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    writePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    return
+                }
+                pendingRename = null
+                renameFileDirectly(video, newName)
+            }
+        }
+    }
+
+    /** Android 10+: changing the display name renames the file itself. */
+    private fun updateDisplayName(video: Video, newName: String) {
+        val values = ContentValues().apply { put(MediaStore.Video.Media.DISPLAY_NAME, newName) }
+        val changed = try {
+            contentResolver.update(video.uri, values, null, null) > 0
+        } catch (e: RecoverableSecurityException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        toast(if (changed) R.string.renamed else R.string.rename_failed)
+        if (changed) reload()
+    }
+
+    /** Android 9 and older: rename on disk, then let the media index pick up the new name. */
+    private fun renameFileDirectly(video: Video, newName: String) {
+        val path = video.path
+        if (path == null) {
+            toast(R.string.rename_failed)
+            return
+        }
+        val from = File(path)
+        val to = File(from.parentFile, newName)
+        if (to.exists() || !from.renameTo(to)) {
+            toast(R.string.rename_failed)
+            return
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, newName)
+            @Suppress("DEPRECATION")
+            put(MediaStore.Video.Media.DATA, to.absolutePath)
+        }
+        try {
+            contentResolver.update(video.uri, values, null, null)
+        } catch (e: Exception) {
+            MediaScannerConnection.scanFile(this, arrayOf(from.absolutePath, to.absolutePath), null, null)
+        }
+        toast(R.string.renamed)
+        reload()
+    }
+
+    // ---------------------------------------------------------------- delete
 
     private fun confirmDelete(video: Video) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -492,10 +820,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
-        const val STATE_FOLDER = "folder"
-        const val MODE_NONE = 0
-        const val MODE_FOLDERS = 1
-        const val MODE_VIDEO_LIST = 2
-        const val MODE_VIDEO_GRID = 3
+        const val STATE_LOCATION = "location"
     }
 }

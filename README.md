@@ -10,11 +10,17 @@ can't play a file.
 ## What it does
 
 **Library**
-- Finds every video on the phone and groups them by folder
-- List or grid view, search, sort by name / date / size / length
-- Thumbnails with length, and a progress bar on videos you have started
-- Per-video menu: play, share, properties, delete
-- Open a network stream by URL (http, https, HLS, DASH)
+- View settings dialog (toolbar button), styled after MX Player:
+  - View mode: **All folders** (flat folder list), **Files** (every video), **Folders** (real folder tree)
+  - Layout: list or grid
+  - Sort by title, date, played time, status, length, size, resolution, path, frame rate or type, in either order
+  - Fields: choose which details each video shows (thumbnail, length, file extension, played time,
+    resolution, frame rate, path, size, date). The folder path is hidden unless "Path" is ticked
+  - Advanced: length over thumbnail, show hidden files and folders, recognize .nomedia
+- Video menu as a bottom sheet: favourite, add to playlist, share, rename, properties, delete
+- Favourites and playlists appear at the top of the first screen
+- Thumbnails with a progress bar on videos you have started
+- Search, open a network stream by URL (http, https, HLS, DASH)
 - Shows up in "Open with" for video files in other apps
 
 **Player**
@@ -86,7 +92,7 @@ app/src/main/res/layout/activity_player.xml   the player's on-screen controls
 - Background audio playback with a notification
 - Kids lock, equalizer, online subtitle search
 - Playing from network shares (SMB / FTP)
-- Renaming or moving files, hidden / private folders
+- File transfer, lock in private folder, convert to MP3, cut (trim)
 - A separate music player
 
 ## Licences of the libraries

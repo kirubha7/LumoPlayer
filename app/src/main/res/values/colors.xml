@@ -4,4 +4,6 @@
     <color name="brand_light">#B39DFF</color>
     <color name="launcher_background">#6A3DE8</color>
     <color name="thumb_placeholder">#33808080</color>
+    <color name="chip_background">#26808080</color>
+    <color name="favourite">#E53950</color>
 </resources>

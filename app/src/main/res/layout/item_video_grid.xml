@@ -61,17 +61,24 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:minLines="2"
-                android:textColor="?android:attr/textColorPrimary"
+                                android:textColor="?android:attr/textColorPrimary"
                 android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/info"
+            <com.lumo.player.ui.FlowLayout
+                android:id="@+id/chips"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:maxLines="1"
+                android:layout_marginTop="6dp" />
+
+            <TextView
+                android:id="@+id/path"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="start"
+                android:singleLine="true"
                 android:textColor="?android:attr/textColorSecondary"
-                android:textSize="11sp" />
+                android:textSize="12sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <ImageButton

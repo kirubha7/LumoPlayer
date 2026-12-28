@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:background="?attr/selectableItemBackground"
     android:gravity="center_vertical"
-    android:minHeight="68dp"
+    android:minHeight="72dp"
     android:orientation="horizontal"
     android:paddingStart="16dp"
     android:paddingTop="10dp"
@@ -13,8 +13,9 @@
     android:paddingBottom="10dp">
 
     <ImageView
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:id="@+id/folderIcon"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:importantForAccessibility="no"
         android:src="@drawable/ic_folder"
         app:tint="?attr/colorPrimary" />
@@ -36,21 +37,22 @@
             android:textSize="16sp" />
 
         <TextView
+            android:id="@+id/folderCount"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="13sp" />
+
+        <TextView
             android:id="@+id/folderPath"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="start"
             android:singleLine="true"
             android:textColor="?android:attr/textColorSecondary"
-            android:textSize="12sp" />
+            android:textSize="12sp"
+            android:visibility="gone" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/folderCount"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
-        android:textColor="?android:attr/textColorSecondary"
-        android:textSize="13sp" />
 
 </LinearLayout>

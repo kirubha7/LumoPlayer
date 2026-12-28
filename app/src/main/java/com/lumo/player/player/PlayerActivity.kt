@@ -408,6 +408,7 @@ class PlayerActivity : AppCompatActivity() {
             if (position > 0L) flash(getString(R.string.resumed_from, formatDuration(position)))
         }
         currentKey = key
+        Prefs.markPlayed(this, key)
         lastPositionMs = position
         lastDurationMs = 0L
         titleText.text = queue[index].title
@@ -518,7 +519,10 @@ class PlayerActivity : AppCompatActivity() {
             updatePlayPauseIcon()
             updateProgress()
             if (playbackState == Player.STATE_ENDED) {
-                currentKey?.let { Prefs.clearPosition(this@PlayerActivity, it) }
+                currentKey?.let {
+                    Prefs.clearPosition(this@PlayerActivity, it)
+                    Prefs.markFinished(this@PlayerActivity, it)
+                }
                 // Last video finished: go back to the list, like MX Player does.
                 if (!inPip) finish()
             }
@@ -531,6 +535,7 @@ class PlayerActivity : AppCompatActivity() {
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                     // Played to the end.
                     Prefs.clearPosition(this@PlayerActivity, oldKey)
+                    Prefs.markFinished(this@PlayerActivity, oldKey)
                 } else {
                     Prefs.savePosition(this@PlayerActivity, oldKey, lastPositionMs, lastDurationMs)
                 }
@@ -540,6 +545,7 @@ class PlayerActivity : AppCompatActivity() {
             titleText.text = mediaItem?.mediaMetadata?.title ?: ""
 
             if (movedToOtherVideo) {
+                newKey?.let { Prefs.markPlayed(this@PlayerActivity, it) }
                 lastPositionMs = 0L
                 lastDurationMs = 0L
                 clearAbRepeat()
@@ -619,6 +625,7 @@ class PlayerActivity : AppCompatActivity() {
         val key = p.currentMediaItem?.mediaId ?: return
         if (p.playbackState == Player.STATE_ENDED) {
             Prefs.clearPosition(this, key)
+            Prefs.markFinished(this, key)
         } else {
             val duration = p.duration
             Prefs.savePosition(this, key, p.currentPosition, if (duration == C.TIME_UNSET) 0L else duration)

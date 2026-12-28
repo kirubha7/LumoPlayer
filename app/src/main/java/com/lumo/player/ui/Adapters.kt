@@ -1,6 +1,10 @@
 package com.lumo.player.ui
 
+import android.content.Context
+import android.text.format.DateFormat
+import android.text.format.DateUtils
 import android.text.format.Formatter
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -8,93 +12,106 @@ import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.color.MaterialColors
 import com.lumo.player.R
-import com.lumo.player.data.Folder
+import com.lumo.player.data.Entry
+import com.lumo.player.data.Library
+import com.lumo.player.data.Prefs
 import com.lumo.player.data.Video
+import com.lumo.player.data.VideoExtras
+import com.lumo.player.data.ViewSettings
 import com.lumo.player.util.formatDuration
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 
-class FolderAdapter(
-    private val onClick: (Folder) -> Unit,
-) : RecyclerView.Adapter<FolderAdapter.Holder>() {
-
-    private var items: List<Folder> = emptyList()
-
-    fun submit(list: List<Folder>) {
-        items = list
-        notifyDataSetChanged()
-    }
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        val view = LayoutInflater.from(parent.context).inflate(R.layout.item_folder, parent, false)
-        return Holder(view)
-    }
-
-    override fun getItemCount(): Int = items.size
-
-    override fun onBindViewHolder(holder: Holder, position: Int) {
-        val folder = items[position]
-        val context = holder.itemView.context
-        holder.name.text = folder.name
-        val count = folder.videos.size
-        holder.count.text = context.resources.getQuantityString(R.plurals.video_count, count, count)
-        holder.path.text = folder.path.orEmpty()
-        holder.path.visibility = if (folder.path.isNullOrEmpty()) View.GONE else View.VISIBLE
-        holder.itemView.setOnClickListener { onClick(folder) }
-    }
-
-    class Holder(view: View) : RecyclerView.ViewHolder(view) {
-        val name: TextView = view.findViewById(R.id.folderName)
-        val count: TextView = view.findViewById(R.id.folderCount)
-        val path: TextView = view.findViewById(R.id.folderPath)
-    }
-}
-
-class VideoAdapter(
+/** The library list: folders / playlists and videos, as a list or a grid. */
+class LibraryAdapter(
     private val scope: CoroutineScope,
-    private val onClick: (List<Video>, Int) -> Unit,
-    private val onMore: (View, Video) -> Unit,
-) : RecyclerView.Adapter<VideoAdapter.Holder>() {
+    private val onGroupClick: (Entry.Group) -> Unit,
+    private val onVideoClick: (Video) -> Unit,
+    private val onVideoMore: (Video) -> Unit,
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
-    private var items: List<Video> = emptyList()
-    private var grid: Boolean = false
-    private var positions: Map<String, Long> = emptyMap()
+    private var entries: List<Entry> = emptyList()
+    private lateinit var settings: ViewSettings
+    private lateinit var extras: VideoExtras
+    private var favourites: Set<String> = emptySet()
 
-    fun submit(list: List<Video>, grid: Boolean, positions: Map<String, Long>) {
-        this.items = list
-        this.grid = grid
-        this.positions = positions
+    fun submit(entries: List<Entry>, settings: ViewSettings, extras: VideoExtras, favourites: Set<String>) {
+        this.entries = entries
+        this.settings = settings
+        this.extras = extras
+        this.favourites = favourites
         notifyDataSetChanged()
     }
 
-    override fun getItemViewType(position: Int): Int = if (grid) TYPE_GRID else TYPE_LIST
+    override fun getItemCount(): Int = entries.size
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        val layout = if (viewType == TYPE_GRID) R.layout.item_video_grid else R.layout.item_video
-        val view = LayoutInflater.from(parent.context).inflate(layout, parent, false)
-        return Holder(view)
+    override fun getItemViewType(position: Int): Int {
+        val grid = settings.grid
+        return when (entries[position]) {
+            is Entry.Group -> if (grid) TYPE_GROUP_GRID else TYPE_GROUP_LIST
+            is Entry.Item -> if (grid) TYPE_VIDEO_GRID else TYPE_VIDEO_LIST
+        }
     }
 
-    override fun getItemCount(): Int = items.size
-
-    override fun onBindViewHolder(holder: Holder, position: Int) {
-        val video = items[position]
-        val context = holder.itemView.context
-
-        holder.title.text = video.title
-        holder.duration.text = formatDuration(video.durationMs)
-        holder.duration.visibility = if (video.durationMs > 0L) View.VISIBLE else View.GONE
-
-        val size = Formatter.formatShortFileSize(context, video.sizeBytes)
-        holder.info.text = if (video.width > 0 && video.height > 0) {
-            "$size  •  ${video.width}×${video.height}"
-        } else {
-            size
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return when (viewType) {
+            TYPE_GROUP_LIST -> GroupHolder(inflater.inflate(R.layout.item_folder, parent, false))
+            TYPE_GROUP_GRID -> GroupHolder(inflater.inflate(R.layout.item_folder_grid, parent, false))
+            TYPE_VIDEO_GRID -> VideoHolder(inflater.inflate(R.layout.item_video_grid, parent, false))
+            else -> VideoHolder(inflater.inflate(R.layout.item_video, parent, false))
         }
+    }
 
-        // Thin bar under the thumbnail showing how far this video was watched.
-        val watched = positions[video.uri.toString()] ?: 0L
-        if (watched > 0L && video.durationMs > 0L) {
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val entry = entries[position]) {
+            is Entry.Group -> bindGroup(holder as GroupHolder, entry)
+            is Entry.Item -> bindVideo(holder as VideoHolder, entry.video)
+        }
+    }
+
+    private fun bindGroup(holder: GroupHolder, group: Entry.Group) {
+        val context = holder.itemView.context
+        holder.name.text = group.name
+        val count = group.videos.size
+        holder.count.text = context.resources.getQuantityString(R.plurals.video_count, count, count)
+        holder.icon.setImageResource(
+            when (group.kind) {
+                Entry.KIND_FAVOURITES -> R.drawable.ic_favorite
+                Entry.KIND_PLAYLIST -> R.drawable.ic_playlist
+                else -> R.drawable.ic_folder
+            }
+        )
+        // The folder's location is shown only when the "Path" field is switched on.
+        val showPath = settings.has(Prefs.FIELD_PATH) && !group.path.isNullOrEmpty()
+        holder.path?.text = group.path.orEmpty()
+        holder.path?.visibility = if (showPath) View.VISIBLE else View.GONE
+        holder.itemView.setOnClickListener { onGroupClick(group) }
+    }
+
+    private fun bindVideo(holder: VideoHolder, video: Video) {
+        val context = holder.itemView.context
+        val s = settings
+        val key = video.uri.toString()
+
+        holder.title.text = Library.titleWithoutExtension(video)
+
+        // Thumbnail, with the length drawn over it when that option is on.
+        val showThumb = s.has(Prefs.FIELD_THUMBNAIL)
+        holder.thumbFrame.visibility = if (showThumb) View.VISIBLE else View.GONE
+        val lengthOnThumb = showThumb && s.has(Prefs.FIELD_LENGTH) && s.lengthOverThumbnail && video.durationMs > 0L
+        holder.duration.visibility = if (lengthOnThumb) View.VISIBLE else View.GONE
+        holder.duration.text = formatDuration(video.durationMs)
+        if (showThumb) ThumbnailLoader.load(scope, holder.thumb, video)
+
+        val watched = extras.positions[key] ?: 0L
+        if (showThumb && watched > 0L && video.durationMs > 0L) {
             holder.progress.visibility = View.VISIBLE
             holder.progress.max = 1000
             holder.progress.progress = (watched * 1000L / video.durationMs).toInt().coerceIn(0, 1000)
@@ -102,26 +119,92 @@ class VideoAdapter(
             holder.progress.visibility = View.GONE
         }
 
-        ThumbnailLoader.load(scope, holder.thumb, video)
-
-        holder.itemView.setOnClickListener {
-            val index = holder.bindingAdapterPosition
-            if (index != RecyclerView.NO_POSITION) onClick(items, index)
+        // Info chips, in the order of the Fields section.
+        holder.chips.removeAllViews()
+        if (key in favourites) holder.chips.addView(favouriteMark(context))
+        if (s.has(Prefs.FIELD_LENGTH) && !lengthOnThumb && video.durationMs > 0L) {
+            holder.chips.addView(chip(context, formatDuration(video.durationMs)))
         }
+        if (s.has(Prefs.FIELD_EXTENSION)) {
+            Library.extension(video).takeIf { it.isNotEmpty() }?.let {
+                holder.chips.addView(chip(context, it.uppercase(Locale.US)))
+            }
+        }
+        if (s.has(Prefs.FIELD_PLAYED)) {
+            val played = extras.lastPlayed(video)
+            if (played > 0L) {
+                val ago = DateUtils.getRelativeTimeSpanString(
+                    played, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+                )
+                holder.chips.addView(chip(context, context.getString(R.string.played_ago, ago)))
+            }
+        }
+        if (s.has(Prefs.FIELD_RESOLUTION) && video.width > 0 && video.height > 0) {
+            holder.chips.addView(chip(context, resolutionLabel(video.width, video.height)))
+        }
+        if (s.has(Prefs.FIELD_FRAME_RATE)) {
+            val fps = extras.frameRate(video)
+            if (fps > 0f) holder.chips.addView(chip(context, context.getString(R.string.fps_value, fps.roundToInt())))
+        }
+        if (s.has(Prefs.FIELD_SIZE) && video.sizeBytes > 0L) {
+            holder.chips.addView(chip(context, Formatter.formatShortFileSize(context, video.sizeBytes)))
+        }
+        if (s.has(Prefs.FIELD_DATE) && video.dateModifiedSec > 0L) {
+            holder.chips.addView(chip(context, shortDate(context, video.dateModifiedSec * 1000L)))
+        }
+        holder.chips.visibility = if (holder.chips.childCount > 0) View.VISIBLE else View.GONE
+
+        val showPath = s.has(Prefs.FIELD_PATH) && video.path != null
+        holder.path.text = video.path?.substringBeforeLast('/').orEmpty()
+        holder.path.visibility = if (showPath) View.VISIBLE else View.GONE
+
+        holder.itemView.setOnClickListener { onVideoClick(video) }
         holder.itemView.setOnLongClickListener {
-            onMore(holder.more, video)
+            onVideoMore(video)
             true
         }
-        holder.more.setOnClickListener { onMore(holder.more, video) }
+        holder.more.setOnClickListener { onVideoMore(video) }
     }
 
-    class Holder(view: View) : RecyclerView.ViewHolder(view) {
+    private fun chip(context: Context, text: String): TextView {
+        val density = context.resources.displayMetrics.density
+        return TextView(context).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
+            setBackgroundResource(R.drawable.bg_chip)
+            val h = (7 * density).toInt()
+            val v = (2 * density).toInt()
+            setPadding(h, v, h, v)
+            maxLines = 1
+        }
+    }
+
+    private fun favouriteMark(context: Context): ImageView {
+        val size = (18 * context.resources.displayMetrics.density).toInt()
+        return ImageView(context).apply {
+            setImageResource(R.drawable.ic_favorite)
+            imageTintList = android.content.res.ColorStateList.valueOf(context.getColor(R.color.favourite))
+            layoutParams = ViewGroup.LayoutParams(size, size)
+            contentDescription = context.getString(R.string.favourite)
+        }
+    }
+
+    class GroupHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val icon: ImageView = view.findViewById(R.id.folderIcon)
+        val name: TextView = view.findViewById(R.id.folderName)
+        val count: TextView = view.findViewById(R.id.folderCount)
+        val path: TextView? = view.findViewById(R.id.folderPath)
+    }
+
+    class VideoHolder(view: View) : RecyclerView.ViewHolder(view) {
         val thumbFrame: View = view.findViewById(R.id.thumbFrame)
         val thumb: ImageView = view.findViewById(R.id.thumb)
         val duration: TextView = view.findViewById(R.id.duration)
         val progress: ProgressBar = view.findViewById(R.id.watchProgress)
         val title: TextView = view.findViewById(R.id.title)
-        val info: TextView = view.findViewById(R.id.info)
+        val chips: FlowLayout = view.findViewById(R.id.chips)
+        val path: TextView = view.findViewById(R.id.path)
         val more: View = view.findViewById(R.id.more)
 
         init {
@@ -130,8 +213,29 @@ class VideoAdapter(
         }
     }
 
-    private companion object {
-        const val TYPE_LIST = 0
-        const val TYPE_GRID = 1
+    companion object {
+        private const val TYPE_GROUP_LIST = 0
+        private const val TYPE_GROUP_GRID = 1
+        private const val TYPE_VIDEO_LIST = 2
+        private const val TYPE_VIDEO_GRID = 3
+
+        /** 1920×1080 -> "1080p", 3840×2160 -> "4K". */
+        fun resolutionLabel(width: Int, height: Int): String {
+            val lines = min(width, height)
+            return when {
+                lines >= 4320 -> "8K"
+                lines >= 2160 -> "4K"
+                else -> "${lines}p"
+            }
+        }
+
+        /** "24 Nov" this year, "24 Nov 2025" otherwise. */
+        fun shortDate(context: Context, millis: Long): String {
+            val locale = context.resources.configuration.locales[0]
+            val then = Calendar.getInstance().apply { timeInMillis = millis }
+            val sameYear = then.get(Calendar.YEAR) == Calendar.getInstance().get(Calendar.YEAR)
+            val pattern = DateFormat.getBestDateTimePattern(locale, if (sameYear) "dMMM" else "dMMMyyyy")
+            return DateFormat.format(pattern, Date(millis)).toString()
+        }
     }
 }
