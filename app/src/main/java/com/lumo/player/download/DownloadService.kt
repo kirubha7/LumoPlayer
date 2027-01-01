@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Runs the download queue one video at a time in the background, with a progress notification,
- * and saves each finished file into Movies/LumoPlayer (or Music/LumoPlayer for audio),
+ * and saves each finished file into Movies/Pettagam (or Music/Pettagam for audio),
  * where the library picks it up.
  */
 class DownloadService : Service() {
@@ -441,7 +441,7 @@ class DownloadService : Service() {
     }
 
     companion object {
-        const val FOLDER = "LumoPlayer"
+        const val FOLDER = "Pettagam"
         private const val PROGRESS_TAG = "LUMO|"
         private val ARIA2_LINE = Regex(
             """\[#(\w+)\s+([\d.]+[KMG]?i?B)/([\d.]+[KMG]?i?B)\(\d+%\)\s+CN:(\d+)(?:\s+SD:\d+)?\s+DL:([\d.]+[KMG]?i?B)(?:\s+ETA:(\w+))?"""

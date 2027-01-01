@@ -1,12 +1,69 @@
+<!-- Pettagam (பெட்டகம், "treasure chest"): a golden chest whose lock is a play button. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M54,54m-27,0a27,27 0,1 1,54 0a27,27 0,1 1,-54 0" />
-    <path
-        android:fillColor="#FF6A3DE8"
-        android:pathData="M46,40v28l22,-14z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="55"
+        android:scaleX="0.78"
+        android:scaleY="0.78">
+        <!-- soft glow behind the chest -->
+        <path
+            android:fillAlpha="0.07"
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M54,56m-30,0a30,30 0,1 1,60 0a30,30 0,1 1,-60 0" />
+        <!-- lid -->
+        <path android:pathData="M31,52 V46 C31,36.5 40,31 54,31 C68,31 77,36.5 77,46 V52 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endColor="#FFF2AE2E"
+                    android:endX="54"
+                    android:endY="52"
+                    android:startColor="#FFFFD46B"
+                    android:startX="54"
+                    android:startY="31"
+                    android:type="linear" />
+            </aapt:attr>
+        </path>
+        <!-- body -->
+        <path android:pathData="M31,56 H77 V72.5 C77,75.5 74.8,78 71.5,78 H36.5 C33.2,78 31,75.5 31,72.5 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endColor="#FFD98A14"
+                    android:endX="54"
+                    android:endY="78"
+                    android:startColor="#FFF0A52A"
+                    android:startX="54"
+                    android:startY="56"
+                    android:type="linear" />
+            </aapt:attr>
+        </path>
+        <!-- straps -->
+        <path
+            android:fillAlpha="0.85"
+            android:fillColor="#FFB8720F"
+            android:pathData="M38,34.5 C39.2,33.6 40.6,32.9 42,32.4 V78 h-4 Z M66,32.4 C67.4,32.9 68.8,33.6 70,34.5 V78 h-4 Z" />
+        <!-- rim -->
+        <path
+            android:fillColor="#FF9E5E08"
+            android:pathData="M29.5,50.5 H78.5 C79.6,50.5 80.5,51.4 80.5,52.5 V55.5 C80.5,56.6 79.6,57.5 78.5,57.5 H29.5 C28.4,57.5 27.5,56.6 27.5,55.5 V52.5 C27.5,51.4 28.4,50.5 29.5,50.5 Z" />
+        <!-- lock plate with play button -->
+        <path
+            android:fillColor="#FFFFF6DE"
+            android:pathData="M48,46 H60 C61.7,46 63,47.3 63,49 V62 C63,63.7 61.7,65 60,65 H48 C46.3,65 45,63.7 45,62 V49 C45,47.3 46.3,46 48,46 Z" />
+        <path
+            android:fillColor="#FF4A2A9A"
+            android:pathData="M51.5,50.5 V60.5 L59.5,55.5 Z" />
+        <!-- sparkles -->
+        <path
+            android:fillColor="#FFFFF3C4"
+            android:pathData="M75,25 L76.2,28.8 L80,30 L76.2,31.2 L75,35 L73.8,31.2 L70,30 L73.8,28.8 Z" />
+        <path
+            android:fillAlpha="0.9"
+            android:fillColor="#FFFFF3C4"
+            android:pathData="M34,29 L34.8,31.2 L37,32 L34.8,32.8 L34,35 L33.2,32.8 L31,32 L33.2,31.2 Z" />
+    </group>
 </vector>

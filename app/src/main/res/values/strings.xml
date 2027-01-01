@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Lumo Player</string>
+    <string name="app_name">Pettagam</string>
 
     <!-- Library -->
     <string name="search">Search</string>
@@ -10,7 +10,7 @@
     <string name="url_hint">https://example.com/video.mp4</string>
     <string name="url_invalid">Enter a link that starts with http:// or https://</string>
     <string name="refresh">Refresh</string>
-    <string name="permission_needed">Lumo Player needs access to the videos on this phone to list and play them.</string>
+    <string name="permission_needed">Pettagam needs access to the videos on this phone to list and play them.</string>
     <string name="grant_permission">Allow access</string>
     <string name="no_videos">No videos found on this phone.</string>
     <string name="no_results">No videos match your search.</string>
@@ -217,7 +217,7 @@
 
     <!-- Downloader -->
     <string name="download_title">Download video</string>
-    <string name="download_share_label">Download with Lumo Player</string>
+    <string name="download_share_label">Download with Pettagam</string>
     <string name="download_hint">Paste a video or post link</string>
     <string name="paste">Paste</string>
     <string name="download_fetch">Get video</string>
@@ -229,7 +229,7 @@
     <string name="quality_best">Best available</string>
     <string name="download_start">Download</string>
     <string name="download_started">Download started</string>
-    <string name="download_note">Only download videos you own or have permission to save. Private posts and posts that need a login can\'t be downloaded. Videos go to Movies/LumoPlayer and appear in your library; audio goes to Music/LumoPlayer.</string>
+    <string name="download_note">Only download videos you own or have permission to save. Private posts and posts that need a login can\'t be downloaded. Videos go to Movies/Pettagam and appear in your library; audio goes to Music/Pettagam.</string>
     <string name="downloads">Downloads</string>
     <string name="download_clear">Clear finished</string>
     <string name="download_state_queued">Waiting • %1$s</string>
@@ -239,7 +239,7 @@
     <string name="download_state_cancelled">Cancelled</string>
     <string name="cancel_download">Cancel download</string>
     <string name="retry">Retry</string>
-    <string name="download_saved_music">Saved to Music/LumoPlayer</string>
+    <string name="download_saved_music">Saved to Music/Pettagam</string>
     <string name="download_needs_storage">Storage permission is needed to save videos.</string>
     <string name="download_update_engine">Update downloader</string>
     <string name="download_open_library">Open library</string>

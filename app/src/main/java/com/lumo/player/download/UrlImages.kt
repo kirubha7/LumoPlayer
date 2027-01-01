@@ -44,7 +44,7 @@ object UrlImages {
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10_000
                 readTimeout = 15_000
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) LumoPlayer")
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) Pettagam")
             }
             connection.inputStream.use { input ->
                 val bytes = input.readBytes()

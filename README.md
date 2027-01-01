@@ -1,11 +1,18 @@
-# Lumo Player
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/logo_dark.png">
+  <img alt="Pettagam (பெட்டகம்)" src="branding/logo_light.png" width="600">
+</picture>
+
+# Pettagam (பெட்டகம்)
+
+*Pettagam* is Tamil for "treasure chest": one place to watch, download and keep your videos.
 
 A local video player for Android in the style of MX Player: a folder-based library and a
 gesture-driven player that falls back to software (FFmpeg) decoding when the phone's hardware
 can't play a file.
 
-"Lumo Player" is a placeholder name. Change it in `app/src/main/res/values/strings.xml`
-(`app_name`); the package id is `applicationId` in `app/build.gradle.kts`.
+The app was first called Lumo Player; its package id (`com.lumo.player`) is unchanged so existing
+installs update in place. Logo and icon sources are in `branding/`.
 
 ## What it does
 
@@ -49,12 +56,12 @@ can't play a file.
   video or audio part is downloading, then joining / converting / saving; also in the notification
 - **Whole playlists:** paste a playlist link (or a video link that's part of one), tick the videos
   you want, pick one quality for all, and they download one after another into
-  Movies/LumoPlayer/<playlist name>
+  Movies/Pettagam/<playlist name>
 - **Multi-part downloading**, like Internet Download Manager: big files are split into 4, 8 or 16
   parts fetched at the same time (aria2c) and joined into one file; streamed formats fetch that
   many pieces at once. Set in ⋮ → Parts per download (default 8)
 - Downloads run in the background one at a time; cancel or retry
-- Videos are saved to Movies/LumoPlayer (and appear in the library), audio to Music/LumoPlayer
+- Videos are saved to Movies/Pettagam (and appear in the library), audio to Music/Pettagam
 - yt-dlp updates itself to the newest nightly build before first use and then daily, because an
   outdated yt-dlp is the usual cause of YouTube's "Sign in to confirm you're not a bot". If YouTube
   still asks, the app retries through other YouTube clients (tv_simply, android_vr, mweb).

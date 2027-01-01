@@ -43,15 +43,15 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
           D=app/build/outputs/apk/debug
-          cp $D/app-arm64-v8a-debug.apk   "LumoPlayer-v${VERSION}-arm64.apk"
-          cp $D/app-armeabi-v7a-debug.apk "LumoPlayer-v${VERSION}-armv7.apk"
-          cp $D/app-universal-debug.apk   "LumoPlayer-v${VERSION}-universal.apk"
+          cp $D/app-arm64-v8a-debug.apk   "Pettagam-v${VERSION}-arm64.apk"
+          cp $D/app-armeabi-v7a-debug.apk "Pettagam-v${VERSION}-armv7.apk"
+          cp $D/app-universal-debug.apk   "Pettagam-v${VERSION}-universal.apk"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
-          name: Lumo Player v${{ env.VERSION }}
+          name: Pettagam v${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           body_path: .github/release-notes.md
-          files: LumoPlayer-v${{ env.VERSION }}-*.apk
+          files: Pettagam-v${{ env.VERSION }}-*.apk

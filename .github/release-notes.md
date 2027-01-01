@@ -1,4 +1,4 @@
-First release of Lumo Player, a local video player for Android 8.0+.
+Pettagam (பெட்டகம்), a local video player for Android 8.0+.
 
 **Library**
 - View settings: All folders / Files / Folders tree, list or grid, 10 sort options, choose which details to show, hidden and .nomedia options

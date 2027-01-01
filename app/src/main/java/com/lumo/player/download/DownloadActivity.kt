@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 
 /**
  * "Download video": paste or share a link from YouTube, Instagram, Facebook, X and other sites,
- * pick a quality, and the video is saved to Movies/LumoPlayer, where it shows in the library.
+ * pick a quality, and the video is saved to Movies/Pettagam, where it shows in the library.
  */
 class DownloadActivity : AppCompatActivity() {
 
@@ -165,7 +165,7 @@ class DownloadActivity : AppCompatActivity() {
         handleSharedLink(intent)
     }
 
-    /** "Share → Lumo Player" from Instagram, YouTube etc. sends the link as text. */
+    /** "Share → Pettagam" from Instagram, YouTube etc. sends the link as text. */
     private fun handleSharedLink(intent: Intent?) {
         val text = when (intent?.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)

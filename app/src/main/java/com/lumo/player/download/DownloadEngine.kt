@@ -39,7 +39,7 @@ data class DownloadTask(
     val error: String? = null,
     /** Where the finished file was saved (content:// address). */
     val savedUri: String? = null,
-    /** Sub-folder under Movies/LumoPlayer, used for playlists. */
+    /** Sub-folder under Movies/Pettagam, used for playlists. */
     val folder: String? = null,
     /** How many connections the file is being fetched over (multi-part downloads). */
     val connections: Int = 0,
