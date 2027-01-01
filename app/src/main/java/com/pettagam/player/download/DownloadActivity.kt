@@ -32,7 +32,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.pettagam.player.MainActivity
@@ -56,9 +55,14 @@ class DownloadActivity : AppCompatActivity() {
     private lateinit var fetching: View
     private lateinit var fetchingText: TextView
     private lateinit var fetchError: TextView
-    private lateinit var previewCard: MaterialCardView
-    private lateinit var qualityList: LinearLayout
     private var selectedChoice = 0
+    /** The previews open as sheets over this screen; what they show is kept here so they can reopen. */
+    private var videoSheet: VideoSheet? = null
+    private var playlistSheet: PlaylistSheet? = null
+    private var playlistState: PlaylistState? = null
+    private var playlistUrl: String? = null
+    /** True while a video's playlist is still being read in the background. */
+    private var playlistLoading = false
     private var fetchExtraArgs: List<String> = emptyList()
     /** Download rows by task id, updated in place so progress moves smoothly. */
     private val taskRows = LinkedHashMap<String, View>()
@@ -98,8 +102,6 @@ class DownloadActivity : AppCompatActivity() {
         fetching = findViewById(R.id.fetching)
         fetchingText = findViewById(R.id.fetchingText)
         fetchError = findViewById(R.id.fetchError)
-        previewCard = findViewById(R.id.previewCard)
-        qualityList = findViewById(R.id.qualityList)
         downloadRows = findViewById(R.id.downloadRows)
         downloadsHeader = findViewById(R.id.downloadsHeader)
 
@@ -121,7 +123,6 @@ class DownloadActivity : AppCompatActivity() {
                 false
             }
         }
-        findViewById<Button>(R.id.downloadButton).setOnClickListener { startDownload() }
         findViewById<Button>(R.id.clearButton).setOnClickListener { DownloadEngine.clearFinished() }
         findViewById<Button>(R.id.pauseAllButton).setOnClickListener {
             val tasks = DownloadEngine.tasks.value
@@ -169,6 +170,11 @@ class DownloadActivity : AppCompatActivity() {
                 // Reported when the user tries to fetch.
             }
         }
+    }
+
+    override fun onDestroy() {
+        dismissSheets()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -299,65 +305,102 @@ class DownloadActivity : AppCompatActivity() {
         }
         urlLayout.error = null
         hideKeyboard()
+        // The same link again: its preview is already here, so just open it.
+        if (reopenPreview(url)) return
         fetchJob?.cancel()
         playlistSizeJob?.cancel()
-        previewCard.visibility = View.GONE
-        findViewById<View>(R.id.playlistCard).visibility = View.GONE
+        dismissSheets()
+        info = null
+        infoUrl = null
+        playlistState = null
+        playlistUrl = null
         fetchError.visibility = View.GONE
+        fetchingText.setText(R.string.download_fetching)
         fetching.visibility = View.VISIBLE
         fetchButton.isEnabled = false
-        fetchJob = lifecycleScope.launch {
+        val playlist = DownloadEngine.looksLikePlaylist(url)
+        // A pure playlist link has no single video to preview.
+        val playlistOnly = playlist && !url.contains("v=") && !url.contains("youtu.be/")
+        playlistLoading = playlist && !playlistOnly
+        var job: Job? = null
+        job = lifecycleScope.launch {
             var shown = false
             var error: Exception? = null
-            val playlist = DownloadEngine.looksLikePlaylist(url)
-            // A pure playlist link has no single video to preview.
-            val playlistOnly = playlist && !url.contains("v=") && !url.contains("youtu.be/")
             try {
                 if (!playlistOnly) {
-                    val result = DownloadEngine.fetchInfo(this@DownloadActivity, url)
-                    info = result.info
-                    infoUrl = url
-                    fetchExtraArgs = result.extraArgs
-                    showPreview(result.info, result.picks)
-                    shown = true
+                    try {
+                        val result = DownloadEngine.fetchInfo(this@DownloadActivity, url)
+                        info = result.info
+                        infoUrl = url
+                        fetchExtraArgs = result.extraArgs
+                        prepareChoices(result.info, result.picks)
+                        // The video is ready; its playlist, if any, keeps loading behind the sheet.
+                        fetching.visibility = View.GONE
+                        fetchButton.isEnabled = true
+                        showVideoSheet()
+                        shown = true
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        error = e
+                    }
                 }
-            } catch (e: Exception) {
-                error = e
-            }
-            if (playlist) {
-                try {
-                    fetchingText.setText(R.string.playlist_reading)
-                    showPlaylist(DownloadEngine.fetchPlaylist(this@DownloadActivity, url, fetchExtraArgs))
-                    shown = true
-                } catch (e: Exception) {
-                    if (error == null) error = e
+                if (playlist) {
+                    try {
+                        if (!shown) fetchingText.setText(R.string.playlist_reading)
+                        val list = DownloadEngine.fetchPlaylist(this@DownloadActivity, url, fetchExtraArgs)
+                        if (list.entries.isNotEmpty()) {
+                            setPlaylist(list, url)
+                            if (!shown) showPlaylistSheet()
+                            shown = true
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (error == null) error = e
+                    }
+                    playlistLoading = false
+                    videoSheet?.setPlaylist(false, playlistState?.playlist?.entries?.size ?: 0)
                 }
-            }
-            try {
                 if (!shown && error != null) {
                     fetchError.text = getString(R.string.download_fetch_failed, shortError(error.message))
                     fetchError.visibility = View.VISIBLE
                 }
             } finally {
-                fetching.visibility = View.GONE
-                fetchButton.isEnabled = true
+                // A newer "Get video" owns the spinner and the button by now.
+                if (fetchJob === job) {
+                    fetching.visibility = View.GONE
+                    fetchButton.isEnabled = true
+                }
             }
         }
+        fetchJob = job
     }
 
-    private fun showPreview(video: VideoInfo, picks: Map<String, String> = emptyMap()) {
-        UrlImages.load(lifecycleScope, findViewById(R.id.previewThumb), video.thumbnail)
-        findViewById<TextView>(R.id.previewTitle).text = video.title ?: video.fulltitle ?: infoUrl
-        findViewById<TextView>(R.id.previewUploader).text = video.uploader.orEmpty()
-        findViewById<TextView>(R.id.previewDuration).apply {
-            text = formatDuration(video.duration * 1000L)
-            visibility = if (video.duration > 0) View.VISIBLE else View.GONE
-        }
-        findViewById<TextView>(R.id.previewSite).apply {
-            text = (video.extractorKey ?: video.extractor).orEmpty()
-            visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
-        }
+    // ---------------------------------------------------------------- preview sheets
 
+    /** Opens the preview already loaded for [url]; false when there is none. */
+    private fun reopenPreview(url: String): Boolean = when {
+        info != null && infoUrl == url -> {
+            showVideoSheet()
+            true
+        }
+        playlistState != null && playlistUrl == url -> {
+            showPlaylistSheet()
+            true
+        }
+        else -> false
+    }
+
+    private fun dismissSheets() {
+        videoSheet?.dismiss()
+        videoSheet = null
+        playlistSheet?.dismiss()
+        playlistSheet = null
+    }
+
+    /** The qualities of the video, and the one picked by default. */
+    private fun prepareChoices(video: VideoInfo, picks: Map<String, String>) {
         choices = DownloadEngine.choicesFor(
             video,
             DownloadEngine.Labels(
@@ -367,141 +410,69 @@ class DownloadActivity : AppCompatActivity() {
             ),
             picks,
         )
-        // Default: 1080p when offered (a good size/quality balance), otherwise best.
         // Settings → Downloads → Default quality; the closest one on offer that isn't higher.
-        val wanted = com.pettagam.player.data.Prefs.defaultQuality(this)
-        selectedChoice = if (wanted <= 0) 0 else {
-            choices.indexOfFirst { it.kind == QualityChoice.Kind.VIDEO && it.height in 1..wanted }.takeIf { it >= 0 } ?: 0
-        }
-        qualityList.removeAllViews()
-        choices.forEachIndexed { index, choice ->
-            val row = LayoutInflater.from(this).inflate(R.layout.item_quality, qualityList, false)
-            row.findViewById<TextView>(R.id.qualityType).apply {
-                text = choice.container
-                if (choice.audioOnly) backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.type_tag_audio))
-            }
-            row.findViewById<TextView>(R.id.qualityLabel).text = choice.label
-            row.findViewById<TextView>(R.id.qualitySize).text = if (choice.approxBytes > 0) {
-                // Exact sizes for most YouTube formats; an estimate from the bitrate otherwise.
-                getString(R.string.download_approx_size, DownloadText.size(this, choice.approxBytes))
-            } else {
-                getString(R.string.download_size_unknown)
-            }
-            row.setOnClickListener {
-                selectedChoice = index
-                refreshQualitySelection()
-            }
-            qualityList.addView(row)
-        }
-        refreshQualitySelection()
-        previewCard.visibility = View.VISIBLE
+        selectedChoice = defaultIndex(choices)
     }
 
-    // ---------------------------------------------------------------- playlists
+    private fun defaultIndex(list: List<QualityChoice>): Int {
+        val wanted = com.pettagam.player.data.Prefs.defaultQuality(this)
+        if (wanted <= 0) return 0
+        return list.indexOfFirst { it.kind == QualityChoice.Kind.VIDEO && it.height in 1..wanted }.takeIf { it >= 0 } ?: 0
+    }
 
-    private fun showPlaylist(playlist: DownloadEngine.Playlist) {
-        if (playlist.entries.isEmpty()) return
-        val card = findViewById<View>(R.id.playlistCard)
-        findViewById<TextView>(R.id.playlistTitle).text = playlist.title
-        val playlistFolder = DownloadEngine.folderName(playlist.title) ?: getString(R.string.playlist_folder_default)
-        val totalSec = playlist.entries.sumOf { it.durationSec }
-        val summary = if (totalSec > 0) {
-            getString(R.string.playlist_info, playlist.entries.size, formatDuration(totalSec * 1000L))
-        } else {
-            getString(R.string.playlist_info_short, playlist.entries.size)
+    private fun showVideoSheet() {
+        val video = info ?: return
+        dismissSheets()
+        videoSheet = VideoSheet(
+            activity = this,
+            video = video,
+            fallbackTitle = infoUrl.orEmpty(),
+            choices = choices,
+            selected = selectedChoice,
+            onSelect = { selectedChoice = it },
+            onDownload = { startDownload() },
+            onOpenPlaylist = { showPlaylistSheet() },
+        ).also {
+            it.setPlaylist(playlistLoading, playlistState?.playlist?.entries?.size ?: 0)
+            it.show()
         }
-        findViewById<TextView>(R.id.playlistInfo).text = summary + "\n" + getString(R.string.playlist_saves_to, playlistFolder)
+    }
 
+    private fun showPlaylistSheet() {
+        val state = playlistState ?: return
+        dismissSheets()
+        playlistSheet = PlaylistSheet(this, state) {
+            val choice = state.choice
+            pendingPlaylist = state.picked.map { i ->
+                val entry = state.playlist.entries[i]
+                // With the video's real sizes when they are known, so totals and splitting are exact.
+                val precise = state.precise[i]?.getOrNull(state.quality) ?: choice
+                // Every video of the playlist goes into one folder named after it.
+                DownloadEngine.newTask(entry.url, entry.title, entry.thumbnail, precise, fetchExtraArgs, state.folder)
+            }
+            pendingChoice = null
+            requestPermissionsThen()
+        }.also { it.show() }
+    }
+
+    /** Keeps the playlist for its sheet and starts looking up each video's sizes. */
+    private fun setPlaylist(playlist: DownloadEngine.Playlist, url: String) {
         // One quality for every video in the playlist.
-        val choices = DownloadEngine.playlistChoices(
+        val generic = DownloadEngine.playlistChoices(
             DownloadEngine.Labels(
                 getString(R.string.quality_best),
                 getString(R.string.quality_audio_m4a),
                 getString(R.string.quality_audio_mp3),
             ),
         )
-        val chips = findViewById<com.google.android.material.chip.ChipGroup>(R.id.playlistQuality)
-        chips.removeAllViews()
-        choices.forEachIndexed { index, choice ->
-            chips.addView(com.google.android.material.chip.Chip(this).apply {
-                id = View.generateViewId()
-                tag = index
-                text = if (choice.audioOnly) choice.container else choice.label
-                isCheckable = true
-                isChecked = choice.height == 1080
-            })
-        }
-
-        // Tick the videos to download (all by default).
-        val items = findViewById<LinearLayout>(R.id.playlistItems)
-        items.removeAllViews()
-        val boxes = ArrayList<android.widget.CheckBox>()
-        val button = findViewById<Button>(R.id.playlistDownload)
-        // Sizes arrive one video at a time; null = not known yet (or the video couldn't be read).
-        val precise = arrayOfNulls<List<QualityChoice>>(playlist.entries.size)
-        var checkedSizes = 0
-        fun selectedIndex(): Int {
-            val chip = chips.findViewById<com.google.android.material.chip.Chip>(chips.checkedChipId)
-            return (chip?.tag as? Int ?: 0).coerceIn(0, choices.size - 1)
-        }
-        fun entryLabel(i: Int): String {
-            val entry = playlist.entries[i]
-            val length = if (entry.durationSec > 0) "  (" + formatDuration(entry.durationSec * 1000L) + ")" else ""
-            val bytes = precise[i]?.getOrNull(selectedIndex())?.approxBytes ?: 0L
-            val size = if (bytes > 0L) "  •  " + DownloadText.size(this, bytes) else ""
-            return "${i + 1}. ${entry.title}$length$size"
-        }
-        fun refreshButton() {
-            val picked = boxes.indices.filter { boxes[it].isChecked }
-            val count = picked.size
-            val sizes = picked.map { precise[it]?.getOrNull(selectedIndex())?.approxBytes ?: 0L }
-            val known = sizes.count { it > 0L }
-            button.text = when {
-                count == 0 || known == 0 -> getString(R.string.playlist_download, count)
-                // Every ticked video's size is known: the exact total. Otherwise: what is known so far.
-                known == count -> getString(R.string.playlist_download_size, count, DownloadText.size(this, sizes.sum()))
-                else -> getString(R.string.playlist_download_partial, count, DownloadText.size(this, sizes.sum()))
-            }
-            button.isEnabled = count > 0
-            val done = checkedSizes >= playlist.entries.size
-            findViewById<TextView>(R.id.playlistInfo).text = summary + "\n" +
-                getString(R.string.playlist_saves_to, playlistFolder) +
-                if (done) "" else "\n" + getString(R.string.playlist_sizes_progress, checkedSizes, playlist.entries.size)
-        }
-        fun refreshLabels() {
-            boxes.forEachIndexed { i, box -> box.text = entryLabel(i) }
-            refreshButton()
-        }
-        chips.setOnCheckedStateChangeListener { _, _ -> refreshLabels() }
-        playlist.entries.forEachIndexed { i, _ ->
-            val box = android.widget.CheckBox(this).apply {
-                text = entryLabel(i)
-                isChecked = true
-                maxLines = 2
-                setOnCheckedChangeListener { _, _ -> refreshButton() }
-            }
-            boxes += box
-            items.addView(box)
-        }
-        val selectAll = findViewById<android.widget.CheckBox>(R.id.playlistSelectAll)
-        selectAll.setOnCheckedChangeListener(null)
-        selectAll.isChecked = true
-        selectAll.setOnCheckedChangeListener { _, checked -> boxes.forEach { it.isChecked = checked } }
-        refreshButton()
-
-        button.setOnClickListener {
-            val index = selectedIndex()
-            pendingPlaylist = playlist.entries.indices.filter { boxes[it].isChecked }.map { i ->
-                val entry = playlist.entries[i]
-                // With the video's real sizes when they are known, so totals and splitting are exact.
-                val choice = precise[i]?.getOrNull(index) ?: choices[index]
-                // Every video of the playlist goes into one folder named after it.
-                DownloadEngine.newTask(entry.url, entry.title, entry.thumbnail, choice, fetchExtraArgs, playlistFolder)
-            }
-            pendingChoice = null
-            requestPermissionsThen()
-        }
-        card.visibility = View.VISIBLE
+        val state = PlaylistState(
+            playlist = playlist,
+            choices = generic,
+            folder = DownloadEngine.folderName(playlist.title) ?: getString(R.string.playlist_folder_default),
+            quality = defaultIndex(generic),
+        )
+        playlistState = state
+        playlistUrl = url
 
         // Ask about each video, two at a time, and fill the sizes in as they arrive.
         playlistSizeJob?.cancel()
@@ -511,7 +482,7 @@ class DownloadActivity : AppCompatActivity() {
                 launch {
                     gate.acquire()
                     try {
-                        precise[i] = DownloadEngine.preciseChoices(this@DownloadActivity, entry.url, choices)
+                        state.precise[i] = DownloadEngine.preciseChoices(this@DownloadActivity, entry.url, generic)
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -519,20 +490,10 @@ class DownloadActivity : AppCompatActivity() {
                     } finally {
                         gate.release()
                     }
-                    checkedSizes++
-                    boxes[i].text = entryLabel(i)
-                    refreshButton()
+                    state.sizesChecked++
+                    if (playlistState === state) playlistSheet?.sizeArrived(i)
                 }
             }
-        }
-    }
-
-    private fun refreshQualitySelection() {
-        for (i in 0 until qualityList.childCount) {
-            val row = qualityList.getChildAt(i)
-            val picked = i == selectedChoice
-            row.isActivated = picked
-            row.findViewById<com.google.android.material.radiobutton.MaterialRadioButton>(R.id.qualityRadio).isChecked = picked
         }
     }
 
@@ -564,9 +525,7 @@ class DownloadActivity : AppCompatActivity() {
             pendingPlaylist = null
             DownloadEngine.enqueueAll(this, tasks)
             toast(getString(R.string.playlist_queued, tasks.size))
-            findViewById<View>(R.id.playlistCard).visibility = View.GONE
-            previewCard.visibility = View.GONE
-            urlInput.setText("")
+            clearPreview()
             return
         }
         val choice = pendingChoice ?: return
@@ -575,7 +534,19 @@ class DownloadActivity : AppCompatActivity() {
         pendingChoice = null
         DownloadEngine.enqueue(this, url, video.title ?: url, video.thumbnail, choice, fetchExtraArgs)
         toast(getString(R.string.download_started))
-        previewCard.visibility = View.GONE
+        clearPreview()
+    }
+
+    /** After a download starts: close the sheet and forget the link. */
+    private fun clearPreview() {
+        fetchJob?.cancel()
+        playlistSizeJob?.cancel()
+        dismissSheets()
+        info = null
+        infoUrl = null
+        playlistState = null
+        playlistUrl = null
+        playlistLoading = false
         urlInput.setText("")
     }
 
