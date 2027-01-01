@@ -159,16 +159,19 @@ class LibraryAdapter(
         holder.newBadge.contentDescription = context.getString(R.string.new_count, newCount)
         holder.chips?.addView(chip(context, countText))
         holder.chips?.addView(sizeChip(context, totalBytes))
-        // Compact grid tile: "25 · 871 MB" on one small line, the size in its size colour.
-        holder.summary?.text = android.text.SpannableStringBuilder().apply {
-            append(group.videos.size.toString())
-            append("  ·  ")
-            val start = length
-            append(android.text.format.Formatter.formatShortFileSize(context, totalBytes))
-            setSpan(android.text.style.ForegroundColorSpan(sizeColor(context, totalBytes)), start, length, 0)
-            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, length, 0)
+        // Folder card: the count and the size on their own lines, the size in its colour.
+        holder.count?.text = countText
+        holder.size?.apply {
+            text = android.text.format.Formatter.formatShortFileSize(context, totalBytes)
+            setTextColor(sizeColor(context, totalBytes))
         }
-        holder.summary?.contentDescription = "$countText, " + android.text.format.Formatter.formatShortFileSize(context, totalBytes)
+        // The app the folder belongs to (Instagram, WhatsApp, Camera…), as a small icon on the folder.
+        holder.appBadge?.let { badge ->
+            val appIcon = if (group.kind == Entry.KIND_FOLDER) AppIcons.forFolder(context, group.name, group.path) else null
+            badge.setImageDrawable(appIcon)
+            badge.visibility = if (appIcon != null) View.VISIBLE else View.GONE
+            badge.clipToOutline = true
+        }
         val isFolder = group.kind == Entry.KIND_FOLDER
         holder.icon.setImageResource(
             when (group.kind) {
@@ -384,9 +387,11 @@ class LibraryAdapter(
         val icon: ImageView = view.findViewById(R.id.folderIcon)
         val name: TextView = view.findViewById(R.id.folderName)
         val chips: FlowLayout? = view.findViewById(R.id.folderChips)
-        val summary: TextView? = view.findViewById(R.id.folderSummary)
         val path: TextView? = view.findViewById(R.id.folderPath)
         val newBadge: TextView = view.findViewById(R.id.newBadge)
+        val count: TextView? = view.findViewById(R.id.folderCount)
+        val size: TextView? = view.findViewById(R.id.folderSize)
+        val appBadge: ImageView? = view.findViewById(R.id.appBadge)
     }
 
     class VideoHolder(view: View) : RecyclerView.ViewHolder(view) {

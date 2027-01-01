@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Download folder badge: white arrow on a purple rounded square. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <solid android:color="#6A3DE8" />
+            <corners android:radius="5dp" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_badge_download_glyph" android:bottom="3dp" android:left="3dp" android:right="3dp" android:top="3dp" />
+</layer-list>

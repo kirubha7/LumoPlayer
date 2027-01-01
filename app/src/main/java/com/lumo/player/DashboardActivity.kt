@@ -176,7 +176,7 @@ class DashboardActivity : AppCompatActivity() {
             videos.size.toString() to getString(R.string.stat_videos),
             size(totalBytes) to getString(R.string.stat_size),
             folderCount.toString() to getString(R.string.stat_folders),
-            videos.count { extras.isNew(it) }.toString() to getString(R.string.stat_new),
+            videos.count { extras.isNew(it) }.toString() to getString(R.string.stat_new_week),
         )
         stats.forEachIndexed { i, (value, label) ->
             val chip = LinearLayout(this).apply {
@@ -193,7 +193,7 @@ class DashboardActivity : AppCompatActivity() {
             })
             chip.addView(TextView(this).apply {
                 text = label
-                maxLines = 1
+                maxLines = 2
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 setTextColor(MaterialColors.getColor(this, android.R.attr.textColorSecondary))
             })
@@ -241,8 +241,10 @@ class DashboardActivity : AppCompatActivity() {
                 setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             item.addView(TextView(this).apply {
-                text = getString(R.string.percent_of_total, (bytes * 100.0 / whole).roundToInt())
+                // Just the share ("33%"): the card already says it is space used by videos.
+                text = getString(R.string.download_percent, (bytes * 100.0 / whole).roundToInt())
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(MaterialColors.getColor(this, android.R.attr.textColorSecondary))
             })
             legend.addView(item)

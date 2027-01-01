@@ -224,7 +224,7 @@
     <string name="download_fetch_failed">Couldn\'t read this link: %1$s</string>
     <string name="download_bad_link">Enter a link that starts with http:// or https://</string>
     <string name="download_no_link_in_clipboard">No link found on the clipboard.</string>
-    <string name="download_more_sites">+ many more sites</string>
+    <string name="download_more_sites">+ 1000 more</string>
     <string name="download_quality">Quality</string>
     <string name="quality_best">Best available</string>
     <string name="download_start">Download</string>
@@ -337,4 +337,5 @@
     <string name="clear_link">Clear link</string>
     <string name="close_search">Close search</string>
     <string name="clear_search">Clear search</string>
+    <string name="download_note_title">Before you download</string>
 </resources>

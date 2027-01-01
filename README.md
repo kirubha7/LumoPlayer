@@ -150,6 +150,11 @@ app/src/main/res/layout/activity_player.xml   the player's on-screen controls
 - File transfer, lock in private folder, convert to MP3, cut (trim)
 - A separate music player
 
+### Folder cards (1.9.0)
+- Folders in grid view are small cards, two per row: name, number of videos and size on separate lines
+- A folder from an app (Instagram, WhatsApp, Telegram, InShot…) shows that app's icon from your phone; Camera and Download get simple symbols
+- Download screen: one scrolling row of site chips, and the "before you download" note behind an ⓘ button inside Get video
+
 ### New look (1.8.0)
 - Header in the logo's purple-to-indigo gradient; on the library, the search icon turns the header row into a search field
 - Floating bottom tabs: Home, Downloads (with a count while downloading) and Storage

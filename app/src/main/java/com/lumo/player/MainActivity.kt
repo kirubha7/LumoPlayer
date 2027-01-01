@@ -515,11 +515,13 @@ class MainActivity : AppCompatActivity() {
         screenTitle = screen.title
         screenCanGoBack = screen.canGoBack
 
-        // Grid: small folder tiles (about 80 dp each, like a file manager) and wider video tiles
-        // share one grid, so the span count is a multiple of both column counts.
+        // Grid: folder cards (two per row on a phone, about 180 dp each) and video tiles share
+        // one grid, so the span count is a multiple of both column counts.
         val width = resources.configuration.screenWidthDp
         val videoColumns = if (s.grid) (width / 170).coerceAtLeast(2) else 1
-        val folderColumns = if (s.grid) (width / 80).coerceIn(3, 8) else 1
+        val folderColumns = if (s.grid) (width / 180).coerceIn(2, 5) else 1
+        val gutter = if (s.grid) (6 * resources.displayMetrics.density).toInt() else 0
+        list.setPaddingRelative(gutter, list.paddingTop, gutter, list.paddingBottom)
         val span = videoColumns * folderColumns
         if (layoutManager.spanCount != span) layoutManager.spanCount = span
         layoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {

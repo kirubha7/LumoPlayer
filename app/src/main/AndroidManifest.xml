@@ -13,6 +13,31 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Apps whose icons mark their video folders (Android 11+ needs them listed to see them). -->
+    <queries>
+        <package android:name="com.camerasideas.instashot" />
+        <package android:name="com.camerasideas.trimmer" />
+        <package android:name="com.eterno.shortvideos" />
+        <package android:name="com.facebook.katana" />
+        <package android:name="com.facebook.orca" />
+        <package android:name="com.frontrow.vlog" />
+        <package android:name="com.instagram.android" />
+        <package android:name="com.lemon.lvoverseas" />
+        <package android:name="com.nexstreaming.app.kinemasterfree" />
+        <package android:name="com.snapchat.android" />
+        <package android:name="com.ss.android.ugc.trill" />
+        <package android:name="com.twitter.android" />
+        <package android:name="com.vita.editor" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="in.mohalla.sharechat" />
+        <package android:name="in.mohalla.video" />
+        <package android:name="org.telegram.messenger" />
+        <package android:name="org.telegram.messenger.web" />
+        <package android:name="org.thoughtcrime.securesms" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:extractNativeLibs="true"

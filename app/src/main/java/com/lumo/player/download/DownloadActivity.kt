@@ -207,16 +207,25 @@ class DownloadActivity : AppCompatActivity() {
     }
 
     private fun buildSiteChips() {
-        val sites = findViewById<FlowLayout>(R.id.sites)
-        val names = listOf("YouTube", "Instagram", "Facebook", "X (Twitter)", getString(R.string.download_more_sites))
+        val sites = findViewById<LinearLayout>(R.id.sites)
+        val names = listOf("YouTube", "Instagram", "Facebook", "X", "Vimeo", "Reddit", getString(R.string.download_more_sites))
         val density = resources.displayMetrics.density
         for (name in names) {
             sites.addView(TextView(this).apply {
                 text = name
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setBackgroundResource(R.drawable.bg_chip)
-                setPadding((10 * density).toInt(), (4 * density).toInt(), (10 * density).toInt(), (4 * density).toInt())
+                setPadding((11 * density).toInt(), (5 * density).toInt(), (11 * density).toInt(), (5 * density).toInt())
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = (6 * density).toInt()
             })
+        }
+        findViewById<View>(R.id.downloadInfo).setOnClickListener {
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.download_note_title)
+                .setMessage(R.string.download_note)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
         }
     }
 

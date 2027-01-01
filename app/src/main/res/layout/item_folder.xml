@@ -25,6 +25,18 @@
             android:src="@drawable/ic_folder"
             app:tint="?attr/colorPrimary" />
 
+        <ImageView
+            android:id="@+id/appBadge"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="bottom|end"
+            android:background="@drawable/bg_app_badge"
+            android:elevation="2dp"
+            android:importantForAccessibility="no"
+            android:padding="1.5dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/newBadge"
             style="@style/NewCountBadge"

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Camera folder badge: white camera on a blue rounded square. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <solid android:color="#4F7BF7" />
+            <corners android:radius="5dp" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_badge_camera_glyph" android:bottom="3dp" android:left="3dp" android:right="3dp" android:top="3dp" />
+</layer-list>
