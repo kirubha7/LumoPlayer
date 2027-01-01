@@ -73,15 +73,20 @@ data class QualityChoice(
     /** yt-dlp options for this choice. */
     fun options(): List<String> = when (kind) {
         // Prefer MP4/H.264 so the file plays everywhere; fall back to whatever is best.
-        Kind.VIDEO -> {
+        Kind.VIDEO -> listOf("-f", videoSelector(height), "--merge-output-format", "mp4")
+        Kind.AUDIO_M4A -> listOf("-f", M4A_SELECTOR)
+        Kind.AUDIO_MP3 -> listOf("-f", MP3_SELECTOR, "-x", "--audio-format", "mp3", "--audio-quality", "192K")
+    }
+
+    companion object {
+        const val M4A_SELECTOR = "ba[ext=m4a]/ba"
+        const val MP3_SELECTOR = "ba/b"
+
+        /** The yt-dlp format rule for a video quality (0 = best). Used to download and to size. */
+        fun videoSelector(height: Int): String {
             val h = if (height > 0) "[height<=$height]" else ""
-            listOf(
-                "-f", "bv*$h[ext=mp4]+ba[ext=m4a]/bv*$h+ba/b$h/bv*+ba/b",
-                "--merge-output-format", "mp4",
-            )
+            return "bv*$h[ext=mp4]+ba[ext=m4a]/bv*$h+ba/b$h/bv*+ba/b"
         }
-        Kind.AUDIO_M4A -> listOf("-f", "ba[ext=m4a]/ba")
-        Kind.AUDIO_MP3 -> listOf("-f", "ba/b", "-x", "--audio-format", "mp3", "--audio-quality", "192K")
     }
 }
 
@@ -275,7 +280,11 @@ object DownloadEngine {
             text.contains("--cookies", true) || text.contains("LOGIN_REQUIRED", true)
     }
 
-    class FetchResult(val info: VideoInfo, val extraArgs: List<String>)
+    /**
+     * A link's details, the options that made it work, and [picks]: for each quality key ("v0" for
+     * best, "v1080", "m4a", …) the format ids yt-dlp will download, such as "401+140".
+     */
+    class FetchResult(val info: VideoInfo, val extraArgs: List<String>, val picks: Map<String, String> = emptyMap())
 
     /**
      * Reads the title, thumbnail and available qualities of a link. If YouTube asks to sign in,
@@ -289,7 +298,7 @@ object DownloadEngine {
         var lastError: Exception? = null
         for ((index, extra) in attempts.withIndex()) {
             try {
-                return FetchResult(getInfo(url, extra), extra)
+                return getInfo(url, extra)
             } catch (e: Exception) {
                 lastError = e
                 if (!isSignInError(e.message)) throw e
@@ -300,7 +309,7 @@ object DownloadEngine {
         if (System.currentTimeMillis() - lastUpdate(context) > RECENT_UPDATE_MS) {
             try {
                 updateEngine(context)
-                return FetchResult(getInfo(url, YOUTUBE_FALLBACK), YOUTUBE_FALLBACK)
+                return getInfo(url, YOUTUBE_FALLBACK)
             } catch (e: Exception) {
                 lastError = e
             }
@@ -308,11 +317,42 @@ object DownloadEngine {
         throw lastError ?: IllegalStateException()
     }
 
-    private suspend fun getInfo(url: String, extra: List<String>): VideoInfo = withContext(Dispatchers.IO) {
-        val request = YoutubeDLRequest(url)
-        request.addOption("--no-playlist")
-        addOptions(request, extra)
-        YoutubeDL.getInstance().getInfo(request)
+    /** Heights asked about when reading a link, so each offered quality gets yt-dlp's own pick. */
+    private val PROBE_HEIGHTS = listOf(0, 4320, 2160, 1440, 1080, 720, 480, 360, 240, 144)
+
+    private suspend fun getInfo(url: String, extra: List<String>): FetchResult = withContext(Dispatchers.IO) {
+        // Ask yt-dlp which files it would download for every quality, in the same run: with
+        // comma-separated rules it prints one line per rule, naming the chosen formats. The list
+        // then shows the size of exactly what gets downloaded, not a guess.
+        val keys = PROBE_HEIGHTS.map { "v$it" } + listOf("m4a", "mp3")
+        val rules = PROBE_HEIGHTS.map { QualityChoice.videoSelector(it) } +
+            listOf(QualityChoice.M4A_SELECTOR, QualityChoice.MP3_SELECTOR)
+        try {
+            val request = YoutubeDLRequest(url)
+            request.addOption("--no-playlist")
+            request.addOption("--dump-json")
+            request.addOption("-f", rules.joinToString(","))
+            addOptions(request, extra)
+            val out = YoutubeDL.getInstance().execute(request, null, null).out
+            val lines = out.lines().filter { it.startsWith("{") }
+            val mapper = YoutubeDL.getInstance().objectMapper
+            val info = mapper.readValue(lines.first(), VideoInfo::class.java)
+            val picks = if (lines.size == keys.size) {
+                keys.zip(lines).mapNotNull { (key, line) ->
+                    mapper.readTree(line).path("format_id").asText("").takeIf { it.isNotEmpty() }?.let { key to it }
+                }.toMap()
+            } else {
+                emptyMap()
+            }
+            FetchResult(info, extra, picks)
+        } catch (e: Exception) {
+            if (e is YoutubeDL.CanceledException || isSignInError(e.message)) throw e
+            // Some sites reject the combined rules; read the details plainly and estimate sizes.
+            val request = YoutubeDLRequest(url)
+            request.addOption("--no-playlist")
+            addOptions(request, extra)
+            FetchResult(YoutubeDL.getInstance().getInfo(request), extra)
+        }
     }
 
     internal fun addOptions(request: YoutubeDLRequest, options: List<String>) {
@@ -333,7 +373,7 @@ object DownloadEngine {
     // ---------------------------------------------------------------- qualities and sizes
 
     /** The qualities worth offering for this video, with sizes (exact when the site gives them). */
-    fun choicesFor(info: VideoInfo, labels: Labels): List<QualityChoice> {
+    fun choicesFor(info: VideoInfo, labels: Labels, picks: Map<String, String> = emptyMap()): List<QualityChoice> {
         val formats = info.formats.orEmpty()
         val duration = info.duration.toLong()
         fun isVideo(f: VideoFormat) = f.height > 0 && f.vcodec != null && f.vcodec != "none"
@@ -353,8 +393,18 @@ object DownloadEngine {
             ?: audios.maxByOrNull { it.abr }
         val audioBytes = audio?.let(::size) ?: 0L
 
-        /** Size of what the selector will download for this height: MP4 video + M4A audio. */
+        val byId = formats.filter { it.formatId != null }.associateBy { it.formatId!! }
+
+        /** Size of the formats yt-dlp said it will download for [key] ("401+140"), or 0 if unknown. */
+        fun pickedBytes(key: String): Long {
+            val ids = picks[key]?.split('+') ?: return 0L
+            val sizes = ids.map { id -> byId[id]?.let(::size) ?: 0L }
+            return if (sizes.isNotEmpty() && sizes.all { it > 0L }) sizes.sum() else 0L
+        }
+
+        /** Size for this height: yt-dlp's own pick when known, else an estimate (MP4 video + M4A audio). */
         fun videoBytes(maxHeight: Int): Long {
+            pickedBytes("v$maxHeight").takeIf { it > 0L }?.let { return it }
             val fitting = videos.filter { maxHeight <= 0 || it.height <= maxHeight + 20 }
             val best = fitting.filter { it.ext == "mp4" }.maxWithOrNull(compareBy({ it.height }, { it.tbr }))
                 ?: fitting.maxWithOrNull(compareBy({ it.height }, { it.tbr }))
@@ -385,7 +435,7 @@ object DownloadEngine {
             }
         }
         if (audios.isNotEmpty() || formats.isEmpty()) {
-            out += QualityChoice(labels.audioM4a, "M4A", 0, QualityChoice.Kind.AUDIO_M4A, audioBytes)
+            out += QualityChoice(labels.audioM4a, "M4A", 0, QualityChoice.Kind.AUDIO_M4A, pickedBytes("m4a").takeIf { it > 0L } ?: audioBytes)
             val mp3Bytes = if (duration > 0) 192_000L / 8L * duration else 0L
             out += QualityChoice(labels.audioMp3, "MP3", 0, QualityChoice.Kind.AUDIO_MP3, mp3Bytes)
         }

@@ -349,4 +349,6 @@
     <string name="parts_status_cancelled">Download cancelled</string>
     <string name="parts_note_audio_next">These parts split the video file only. The audio file (%1$s) downloads after it, then both are joined into one MP4.</string>
     <string name="parts_note_audio">Video file (%1$s) is done. These parts split the audio file; both are joined next.</string>
+    <string name="parts_subtitle_active">%1$s • %2$d parts, %3$d downloading now</string>
+    <string name="parts_note_resplit">Only %1$d connections download at once. When one finishes early, it takes half of a slower part, so the number of parts grows. That\'s normal and makes the download faster.</string>
 </resources>

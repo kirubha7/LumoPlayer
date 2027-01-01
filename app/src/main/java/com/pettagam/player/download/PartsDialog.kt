@@ -102,7 +102,12 @@ class PartsDialog(private val context: Context, val taskId: String, onCancel: ()
         val isAudioFile = task.stage == DownloadTask.Stage.DOWNLOADING_AUDIO && !task.choice.audioOnly
         val fileName = context.getString(if (isAudioFile) R.string.parts_current_file_audio else R.string.parts_current_file_video)
         val fileLabel = if (fileCount > 1) context.getString(R.string.parts_file_of, fileName, task.fileIndex + 1, fileCount) else fileName
-        subtitle.text = context.getString(R.string.parts_subtitle_n, fileLabel, lastParts.size)
+        val active = if (running && !afterDownload) task.connections else 0
+        subtitle.text = if (active in 1 until lastParts.size) {
+            context.getString(R.string.parts_subtitle_active, fileLabel, lastParts.size, active)
+        } else {
+            context.getString(R.string.parts_subtitle_n, fileLabel, lastParts.size)
+        }
 
         // Status line.
         statusSpinner.visibility = if (running && afterDownload) View.VISIBLE else View.GONE
@@ -162,16 +167,23 @@ class PartsDialog(private val context: Context, val taskId: String, onCancel: ()
         }
 
         // Why the parts add up to less than the total: they split one file; the other comes after.
+        // And why there can be more parts than connections: aria2c splits slow ranges in two.
         val planned = task.plannedFiles
         note.visibility = View.GONE
+        val notes = ArrayList<String>()
+        if (running && !afterDownload && active in 1 until lastParts.size) {
+            notes += context.getString(R.string.parts_note_resplit, active)
+        }
         if (running && !afterDownload && planned.size == 2) {
-            if (task.fileIndex == 0) {
-                note.text = context.getString(R.string.parts_note_audio_next, size(planned[1]))
-                note.visibility = View.VISIBLE
+            notes += if (task.fileIndex == 0) {
+                context.getString(R.string.parts_note_audio_next, size(planned[1]))
             } else {
-                note.text = context.getString(R.string.parts_note_audio, size(planned[0]))
-                note.visibility = View.VISIBLE
+                context.getString(R.string.parts_note_audio, size(planned[0]))
             }
+        }
+        if (notes.isNotEmpty()) {
+            note.text = notes.joinToString("\n\n")
+            note.visibility = View.VISIBLE
         }
     }
 

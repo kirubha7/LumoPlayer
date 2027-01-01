@@ -221,7 +221,8 @@ class DownloadService : Service() {
                     it
                 } else {
                     it.copy(
-                        parts = partList, pieces = mapBlocks, connections = partList.size,
+                        // connections = ranges being fetched right now (at most the chosen number).
+                        parts = partList, pieces = mapBlocks, connections = map.inFlight.size.coerceAtLeast(1),
                         downloadedBytes = overallDone, totalBytes = overallTotal, progress = percent,
                         speedBytesPerSec = speed.toLong(), etaSeconds = eta, stage = stage, fileIndex = index,
                     )

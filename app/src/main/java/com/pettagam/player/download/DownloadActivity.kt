@@ -257,7 +257,7 @@ class DownloadActivity : AppCompatActivity() {
                     info = result.info
                     infoUrl = url
                     fetchExtraArgs = result.extraArgs
-                    showPreview(result.info)
+                    showPreview(result.info, result.picks)
                     shown = true
                 }
             } catch (e: Exception) {
@@ -284,7 +284,7 @@ class DownloadActivity : AppCompatActivity() {
         }
     }
 
-    private fun showPreview(video: VideoInfo) {
+    private fun showPreview(video: VideoInfo, picks: Map<String, String> = emptyMap()) {
         UrlImages.load(lifecycleScope, findViewById(R.id.previewThumb), video.thumbnail)
         findViewById<TextView>(R.id.previewTitle).text = video.title ?: video.fulltitle ?: infoUrl
         findViewById<TextView>(R.id.previewUploader).text = video.uploader.orEmpty()
@@ -304,6 +304,7 @@ class DownloadActivity : AppCompatActivity() {
                 getString(R.string.quality_audio_m4a),
                 getString(R.string.quality_audio_mp3),
             ),
+            picks,
         )
         // Default: 1080p when offered (a good size/quality balance), otherwise best.
         selectedChoice = choices.indexOfFirst { it.height == 1080 }.takeIf { it >= 0 } ?: 0

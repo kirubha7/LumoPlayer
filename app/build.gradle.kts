@@ -12,8 +12,8 @@ android {
         applicationId = "com.pettagam.player"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "2.0.0"
+        versionCode = 17
+        versionName = "2.0.1"
     }
 
     // One APK per processor type keeps downloads small (yt-dlp bundles Python for each),
@@ -73,4 +73,6 @@ dependencies {
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.17.3")
     // aria2c: splits big files into several parts downloaded at the same time.
     implementation("io.github.junkfood02.youtubedl-android:aria2c:0.17.3")
+    // Same Jackson the downloader library already bundles; used to read yt-dlp's per-quality picks.
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.11.1")
 }
