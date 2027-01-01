@@ -45,5 +45,19 @@ object DownloadText {
         return parts.joinToString("  •  ")
     }
 
+    /** The line under "45%  158 MB of 352 MB": "Video • 4.2 MB/s • 0:42 left • 8 parts". */
+    fun detailLine(context: Context, speed: Long, etaSeconds: Long, stage: DownloadTask.Stage, parts: Int): String {
+        val items = ArrayList<String>()
+        when (stage) {
+            DownloadTask.Stage.DOWNLOADING_VIDEO -> items += context.getString(R.string.download_part_video)
+            DownloadTask.Stage.DOWNLOADING_AUDIO -> items += context.getString(R.string.download_part_audio)
+            else -> Unit
+        }
+        if (speed > 0L) items += context.getString(R.string.download_speed, size(context, speed))
+        if (etaSeconds > 0L) items += context.getString(R.string.download_eta, formatDuration(etaSeconds * 1000L))
+        if (parts > 1) items += context.getString(R.string.download_parts_label, parts)
+        return items.joinToString("  •  ")
+    }
+
     fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
 }

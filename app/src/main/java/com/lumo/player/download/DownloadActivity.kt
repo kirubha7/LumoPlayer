@@ -453,83 +453,72 @@ class DownloadActivity : AppCompatActivity() {
         for (task in tasks) taskRows[task.id]?.let { bindTask(it, task) }
     }
 
-    /** Download ids whose parts are collapsed (parts show by default while downloading). */
-    private val collapsedParts = HashSet<String>()
+    /** The parts popup that is open, kept up to date while its download runs. */
+    private var partsDialog: PartsDialog? = null
 
-    /** IDM-style: a bar of the whole file with each part's start, then each part's size and progress. */
-    private fun bindParts(row: View, task: DownloadTask) {
-        val toggle = row.findViewById<TextView>(R.id.dlPartsToggle)
-        val box = row.findViewById<View>(R.id.dlPartsBox)
-        val pieces = task.pieces
-        val show = task.state == DownloadTask.State.RUNNING && task.parts.size > 1 && pieces != null
-        if (!show) {
-            toggle.visibility = View.GONE
-            box.visibility = View.GONE
-            return
-        }
-        val open = task.id !in collapsedParts
-        toggle.visibility = View.VISIBLE
-        toggle.text = if (open) getString(R.string.download_parts_hide) else getString(R.string.download_parts_show, task.parts.size)
-        toggle.setOnClickListener {
-            if (!collapsedParts.remove(task.id)) collapsedParts += task.id
-            bindParts(row, task)
-        }
-        box.visibility = if (open) View.VISIBLE else View.GONE
-        if (!open) return
+    private fun showParts(task: DownloadTask) {
+        partsDialog?.dismiss()
+        val dialog = PartsDialog(this, task.id) { DownloadEngine.cancel(task.id) }
+        dialog.setOnDismiss { if (partsDialog === dialog) partsDialog = null }
+        partsDialog = dialog
+        dialog.show(task)
+    }
 
-        row.findViewById<SegmentBar>(R.id.dlSegments).set(pieces!!, task.parts)
-        val grid = row.findViewById<android.widget.GridLayout>(R.id.dlPartsGrid)
-        if (grid.childCount != task.parts.size) {
-            grid.removeAllViews()
-            repeat(task.parts.size) {
-                grid.addView(
-                    TextView(this).apply {
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                        setTextColor(getColor(android.R.color.darker_gray))
-                        typeface = android.graphics.Typeface.MONOSPACE
-                        maxLines = 1
-                        setPadding(0, 2, 8, 2)
-                    },
-                    android.widget.GridLayout.LayoutParams(
-                        android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED),
-                        android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f),
-                    ).apply { width = 0 },
-                )
-            }
-        }
-        task.parts.forEachIndexed { i, part ->
-            (grid.getChildAt(i) as TextView).text = getString(
-                R.string.download_part_row,
-                i + 1,
-                DownloadText.size(this, part.done),
-                DownloadText.size(this, part.total),
-                (part.fraction * 100f).toInt(),
-            )
-        }
+    /** Called with every update: refreshes an open popup, and closes it when its download ends. */
+    private fun updatePartsDialog(task: DownloadTask) {
+        val dialog = partsDialog ?: return
+        if (dialog.taskId != task.id) return
+        if (task.state != DownloadTask.State.RUNNING || task.parts.size <= 1) dialog.dismiss() else dialog.update(task)
     }
 
     private fun bindTask(row: View, task: DownloadTask) {
-        bindParts(row, task)
+        updatePartsDialog(task)
         val bar = row.findViewById<ProgressBar>(R.id.dlProgress)
+        val partsBar = row.findViewById<PartsBar>(R.id.dlPartsBar)
+        val numbers = row.findViewById<View>(R.id.dlNumbers)
+        val percent = row.findViewById<TextView>(R.id.dlPercent)
+        val size = row.findViewById<TextView>(R.id.dlSize)
+        val info = row.findViewById<ImageButton>(R.id.dlInfo)
         val status = row.findViewById<TextView>(R.id.dlStatus)
         val action = row.findViewById<ImageButton>(R.id.dlAction)
         val active = task.state == DownloadTask.State.QUEUED || task.state == DownloadTask.State.RUNNING
-
-        bar.visibility = if (active) View.VISIBLE else View.GONE
-        val waiting = task.state == DownloadTask.State.QUEUED ||
-            (task.state == DownloadTask.State.RUNNING && task.totalBytes <= 0L && task.downloadedBytes <= 0L) ||
-            task.stage == DownloadTask.Stage.JOINING || task.stage == DownloadTask.Stage.CONVERTING ||
+        val afterDownload = task.stage == DownloadTask.Stage.JOINING || task.stage == DownloadTask.Stage.CONVERTING ||
             task.stage == DownloadTask.Stage.SAVING
+        val withParts = task.state == DownloadTask.State.RUNNING && task.parts.size > 1 && !afterDownload
+        val known = task.state == DownloadTask.State.RUNNING && task.totalBytes > 0L && !afterDownload
+
+        // Bar: one segment per part while splitting, else one bar (moving while waiting or joining).
+        partsBar.visibility = if (withParts) View.VISIBLE else View.GONE
+        bar.visibility = if (active && !withParts) View.VISIBLE else View.GONE
+        if (withParts) partsBar.set(task.parts)
+        val waiting = !known
         if (bar.isIndeterminate != waiting) bar.isIndeterminate = waiting
         if (!waiting) bar.setProgress((task.progress * 10f).toInt(), true)
+
+        // 45%                158 MB of 352 MB
+        numbers.visibility = if (known) View.VISIBLE else View.GONE
+        if (known) {
+            percent.text = getString(R.string.download_percent, task.progress.toInt())
+            size.text = getString(
+                R.string.download_size_of,
+                DownloadText.size(this, task.downloadedBytes),
+                DownloadText.size(this, task.totalBytes),
+            )
+        }
+        info.visibility = if (withParts) View.VISIBLE else View.GONE
+        info.setOnClickListener { DownloadEngine.tasks.value.firstOrNull { it.id == task.id }?.let(::showParts) }
 
         val quality = task.choice.label
         status.text = when (task.state) {
             DownloadTask.State.QUEUED -> getString(R.string.download_state_queued, quality)
-            DownloadTask.State.RUNNING -> DownloadText.progressLine(
-                this, task.downloadedBytes, task.totalBytes, task.speedBytesPerSec, task.etaSeconds, task.stage,
-                task.connections,
-            )
+            DownloadTask.State.RUNNING -> if (known) {
+                DownloadText.detailLine(this, task.speedBytesPerSec, task.etaSeconds, task.stage, task.parts.size)
+            } else {
+                DownloadText.progressLine(
+                    this, task.downloadedBytes, task.totalBytes, task.speedBytesPerSec, task.etaSeconds, task.stage,
+                    task.connections,
+                )
+            }
             DownloadTask.State.DONE -> getString(
                 R.string.download_saved_size, quality, DownloadText.size(this, task.totalBytes),
             )

@@ -33,4 +33,5 @@
     <color name="linux_accent">#3584E4</color>
     <color name="linux_background">#FAFAFA</color>
     <color name="linux_surface">#FFFFFF</color>
+    <color name="info_button">#296A3DE8</color>
 </resources>

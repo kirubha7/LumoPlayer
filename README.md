@@ -150,6 +150,11 @@ app/src/main/res/layout/activity_player.xml   the player's on-screen controls
 - File transfer, lock in private folder, convert to MP3, cut (trim)
 - A separate music player
 
+### Download parts (1.7.0)
+- Each download shows its percentage, "X MB of Y MB", speed, time left and number of parts
+- Multi-part downloads show a thin bar split into one segment per part
+- Tap the ⓘ button for Parts details: a summary, a map of the whole file and a progress ring for each part
+
 ## Licence
 
 Fonts bundled for the themes are under the SIL Open Font License (see `licenses/`): Open Sans,

@@ -151,7 +151,7 @@ class DownloadService : Service() {
         }
         val tracker = ProgressTracker(task.choice)
         // While aria2c works, read its progress file every second to show each part, like IDM.
-        val partsWatcher = if (parts > 1) scope.launch { watchParts(task.id, workDir, parts) } else null
+        val partsWatcher = if (parts > 1) scope.launch { watchParts(task, workDir, parts) } else null
         try {
             runRequest(task, request, tracker)
         } finally {
@@ -159,25 +159,79 @@ class DownloadService : Service() {
         }
     }
 
-    /** The newest progress file is the one aria2c is working on (video first, then audio). */
-    private suspend fun watchParts(taskId: String, workDir: File, parts: Int) {
+    /**
+     * Multi-part downloads: reads aria2c's progress file every 0.8 s for the parts, the file map and the
+     * overall numbers (done, total, speed, time left), so progress never depends on parsing its console output.
+     * The newest progress file is the one aria2c is working on: video first, then audio.
+     */
+    private suspend fun watchParts(task: DownloadTask, workDir: File, parts: Int) {
+        var currentFile: String? = null
+        var fileIndex = -1
+        var finishedBytes = 0L // files (video, then audio) already completed
+        var lastFileTotal = 0L
+        var lastDone = -1L
+        var lastTime = 0L
+        var speed = 0.0
         while (true) {
             kotlinx.coroutines.delay(800L)
             val control = Aria2Parts.currentControlFile(workDir) ?: continue
             val map = Aria2Parts.read(control) ?: continue
-            val partList = Aria2Parts.parts(map, parts)
-            val pieceFill = Aria2Parts.buckets(map)
-            DownloadEngine.update(taskId) {
-                if (it.state != DownloadTask.State.RUNNING) it else it.copy(parts = partList, pieces = pieceFill)
+            if (control.name != currentFile) {
+                if (currentFile != null) finishedBytes += lastFileTotal
+                currentFile = control.name
+                fileIndex++
+                lastDone = -1L
+                speed = 0.0
             }
+            lastFileTotal = map.total
+            val done = map.doneInPiece.sum()
+            val now = SystemClock.elapsedRealtime()
+            if (lastDone >= 0 && now > lastTime) {
+                val instant = (done - lastDone).coerceAtLeast(0L) * 1000.0 / (now - lastTime)
+                speed = if (speed == 0.0) instant else speed * 0.6 + instant * 0.4 // smoothed
+            }
+            lastDone = done
+            lastTime = now
+
+            val overallDone = finishedBytes + done
+            val overallTotal = maxOf(finishedBytes + map.total, task.choice.approxBytes, overallDone)
+            val percent = if (overallTotal > 0) (overallDone * 100f / overallTotal).coerceIn(0f, 100f) else 0f
+            val eta = if (speed > 1.0) ((overallTotal - overallDone) / speed).toLong() else -1L
+            val stage = when {
+                task.choice.kind != QualityChoice.Kind.VIDEO -> DownloadTask.Stage.DOWNLOADING_AUDIO
+                fileIndex == 0 -> DownloadTask.Stage.DOWNLOADING_VIDEO
+                else -> DownloadTask.Stage.DOWNLOADING_AUDIO
+            }
+            val partList = Aria2Parts.parts(map, parts)
+            val mapBlocks = Aria2Parts.buckets(map, 64)
+            DownloadEngine.update(task.id) {
+                val busyAfter = it.stage == DownloadTask.Stage.JOINING || it.stage == DownloadTask.Stage.CONVERTING ||
+                    it.stage == DownloadTask.Stage.SAVING
+                if (it.state != DownloadTask.State.RUNNING || busyAfter) {
+                    it
+                } else {
+                    it.copy(
+                        parts = partList, pieces = mapBlocks, connections = partList.size,
+                        downloadedBytes = overallDone, totalBytes = overallTotal, progress = percent,
+                        speedBytesPerSec = speed.toLong(), etaSeconds = eta, stage = stage,
+                    )
+                }
+            }
+            notifyProgress(
+                task.title,
+                ProgressTracker.Snapshot(percent, overallDone, overallTotal, speed.toLong(), eta, stage, partList.size),
+            )
         }
     }
 
     private fun runRequest(task: DownloadTask, request: YoutubeDLRequest, tracker: ProgressTracker) {
         YoutubeDL.getInstance().execute(request, task.id) { _, _, line ->
             val snapshot = tracker.onLine(line) ?: return@execute
+            val afterDownload = snapshot.stage == DownloadTask.Stage.JOINING || snapshot.stage == DownloadTask.Stage.CONVERTING
             DownloadEngine.update(task.id) {
                 if (it.state != DownloadTask.State.RUNNING) return@update it
+                // With parts, the progress file is the source of truth for the numbers.
+                if (it.parts.isNotEmpty() && !afterDownload) return@update it
                 it.copy(
                     progress = snapshot.percent,
                     downloadedBytes = snapshot.downloaded,
