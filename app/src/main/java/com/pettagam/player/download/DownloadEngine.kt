@@ -283,6 +283,40 @@ object DownloadEngine {
         QualityChoice(labels.audioMp3, "MP3", 0, QualityChoice.Kind.AUDIO_MP3, 0L),
     )
 
+    /**
+     * The playlist's generic qualities, filled in for one of its videos: the real size of what
+     * yt-dlp will download at each quality, and which formats those are. A flat playlist listing
+     * has no sizes, so each video is asked about separately.
+     */
+    suspend fun preciseChoices(context: Context, url: String, generic: List<QualityChoice>): List<QualityChoice> {
+        val result = fetchInfo(context, url)
+        val formats = result.info.formats.orEmpty()
+        val duration = result.info.duration.toLong()
+        fun size(f: VideoFormat): Long = when {
+            f.fileSize > 0 -> f.fileSize
+            f.fileSizeApproximate > 0 -> f.fileSizeApproximate
+            f.tbr > 0 && duration > 0 -> f.tbr * 1000L / 8L * duration
+            else -> 0L
+        }
+        val byId = formats.filter { it.formatId != null }.associateBy { it.formatId!! }
+        val listed = byId.mapValues { (_, f) -> if (f.fileSize > 0) f.fileSize else f.fileSizeApproximate }.filterValues { it > 0 }
+        return generic.map { g ->
+            val key = when (g.kind) {
+                QualityChoice.Kind.VIDEO -> "v${g.height}"
+                QualityChoice.Kind.AUDIO_M4A -> "m4a"
+                QualityChoice.Kind.AUDIO_MP3 -> "mp3"
+            }
+            val ids = result.picks[key].orEmpty()
+            val bytes = if (g.kind == QualityChoice.Kind.AUDIO_MP3) {
+                if (duration > 0) 192_000L / 8L * duration else 0L // converted to 192 kbps MP3
+            } else {
+                val parts = ids.split('+').filter { it.isNotEmpty() }.map { id -> byId[id]?.let(::size) ?: 0L }
+                if (parts.isNotEmpty() && parts.all { it > 0L }) parts.sum() else 0L
+            }
+            g.copy(approxBytes = bytes, formatSizes = listed, pickedIds = ids)
+        }
+    }
+
     fun engineVersion(context: Context): String? =
         if (ready) YoutubeDL.getInstance().versionName(context.applicationContext) else null
 

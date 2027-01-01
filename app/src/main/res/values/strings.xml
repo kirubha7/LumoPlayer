@@ -424,4 +424,7 @@
     <string name="download_in_folder">%1$s • Folder: %2$s</string>
     <string name="playlist_saves_to">Saves to Movies/Pettagam/%1$s</string>
     <string name="playlist_folder_default">Playlist</string>
+    <string name="playlist_download_size">Download %1$d videos • %2$s</string>
+    <string name="playlist_download_partial">Download %1$d videos • %2$s+</string>
+    <string name="playlist_sizes_progress">Checking sizes… %1$d of %2$d</string>
 </resources>

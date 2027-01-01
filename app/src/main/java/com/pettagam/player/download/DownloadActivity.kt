@@ -66,6 +66,8 @@ class DownloadActivity : AppCompatActivity() {
     private lateinit var downloadsHeader: View
 
     private var fetchJob: Job? = null
+    /** Looks up each playlist video's size in the background. */
+    private var playlistSizeJob: Job? = null
     private var info: VideoInfo? = null
     private var infoUrl: String? = null
     private var choices: List<QualityChoice> = emptyList()
@@ -298,6 +300,7 @@ class DownloadActivity : AppCompatActivity() {
         urlLayout.error = null
         hideKeyboard()
         fetchJob?.cancel()
+        playlistSizeJob?.cancel()
         previewCard.visibility = View.GONE
         findViewById<View>(R.id.playlistCard).visibility = View.GONE
         fetchError.visibility = View.GONE
@@ -434,15 +437,45 @@ class DownloadActivity : AppCompatActivity() {
         items.removeAllViews()
         val boxes = ArrayList<android.widget.CheckBox>()
         val button = findViewById<Button>(R.id.playlistDownload)
-        fun refreshButton() {
-            val count = boxes.count { it.isChecked }
-            button.text = getString(R.string.playlist_download, count)
-            button.isEnabled = count > 0
+        // Sizes arrive one video at a time; null = not known yet (or the video couldn't be read).
+        val precise = arrayOfNulls<List<QualityChoice>>(playlist.entries.size)
+        var checkedSizes = 0
+        fun selectedIndex(): Int {
+            val chip = chips.findViewById<com.google.android.material.chip.Chip>(chips.checkedChipId)
+            return (chip?.tag as? Int ?: 0).coerceIn(0, choices.size - 1)
         }
-        playlist.entries.forEachIndexed { i, entry ->
+        fun entryLabel(i: Int): String {
+            val entry = playlist.entries[i]
             val length = if (entry.durationSec > 0) "  (" + formatDuration(entry.durationSec * 1000L) + ")" else ""
+            val bytes = precise[i]?.getOrNull(selectedIndex())?.approxBytes ?: 0L
+            val size = if (bytes > 0L) "  •  " + DownloadText.size(this, bytes) else ""
+            return "${i + 1}. ${entry.title}$length$size"
+        }
+        fun refreshButton() {
+            val picked = boxes.indices.filter { boxes[it].isChecked }
+            val count = picked.size
+            val sizes = picked.map { precise[it]?.getOrNull(selectedIndex())?.approxBytes ?: 0L }
+            val known = sizes.count { it > 0L }
+            button.text = when {
+                count == 0 || known == 0 -> getString(R.string.playlist_download, count)
+                // Every ticked video's size is known: the exact total. Otherwise: what is known so far.
+                known == count -> getString(R.string.playlist_download_size, count, DownloadText.size(this, sizes.sum()))
+                else -> getString(R.string.playlist_download_partial, count, DownloadText.size(this, sizes.sum()))
+            }
+            button.isEnabled = count > 0
+            val done = checkedSizes >= playlist.entries.size
+            findViewById<TextView>(R.id.playlistInfo).text = summary + "\n" +
+                getString(R.string.playlist_saves_to, playlistFolder) +
+                if (done) "" else "\n" + getString(R.string.playlist_sizes_progress, checkedSizes, playlist.entries.size)
+        }
+        fun refreshLabels() {
+            boxes.forEachIndexed { i, box -> box.text = entryLabel(i) }
+            refreshButton()
+        }
+        chips.setOnCheckedStateChangeListener { _, _ -> refreshLabels() }
+        playlist.entries.forEachIndexed { i, _ ->
             val box = android.widget.CheckBox(this).apply {
-                text = "${i + 1}. ${entry.title}$length"
+                text = entryLabel(i)
                 isChecked = true
                 maxLines = 2
                 setOnCheckedChangeListener { _, _ -> refreshButton() }
@@ -457,17 +490,41 @@ class DownloadActivity : AppCompatActivity() {
         refreshButton()
 
         button.setOnClickListener {
-            val checkedChip = chips.findViewById<com.google.android.material.chip.Chip>(chips.checkedChipId)
-            val choice = choices.getOrNull(checkedChip?.tag as? Int ?: 0) ?: choices[0]
-            val picked = playlist.entries.filterIndexed { i, _ -> boxes[i].isChecked }
-            pendingPlaylist = picked.map {
+            val index = selectedIndex()
+            pendingPlaylist = playlist.entries.indices.filter { boxes[it].isChecked }.map { i ->
+                val entry = playlist.entries[i]
+                // With the video's real sizes when they are known, so totals and splitting are exact.
+                val choice = precise[i]?.getOrNull(index) ?: choices[index]
                 // Every video of the playlist goes into one folder named after it.
-                DownloadEngine.newTask(it.url, it.title, it.thumbnail, choice, fetchExtraArgs, playlistFolder)
+                DownloadEngine.newTask(entry.url, entry.title, entry.thumbnail, choice, fetchExtraArgs, playlistFolder)
             }
             pendingChoice = null
             requestPermissionsThen()
         }
         card.visibility = View.VISIBLE
+
+        // Ask about each video, two at a time, and fill the sizes in as they arrive.
+        playlistSizeJob?.cancel()
+        playlistSizeJob = lifecycleScope.launch {
+            val gate = kotlinx.coroutines.sync.Semaphore(2)
+            playlist.entries.forEachIndexed { i, entry ->
+                launch {
+                    gate.acquire()
+                    try {
+                        precise[i] = DownloadEngine.preciseChoices(this@DownloadActivity, entry.url, choices)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Private or removed video: it simply has no size.
+                    } finally {
+                        gate.release()
+                    }
+                    checkedSizes++
+                    boxes[i].text = entryLabel(i)
+                    refreshButton()
+                }
+            }
+        }
     }
 
     private fun refreshQualitySelection() {
