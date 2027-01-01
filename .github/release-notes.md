@@ -12,4 +12,6 @@ First release of Lumo Player, a local video player for Android 8.0+.
 - Hardware decoding with automatic FFmpeg software fallback
 - Screen lock, rotate, fit/stretch/crop, picture-in-picture
 
-**Install:** download the APK below and open it on your phone. It is debug-signed, so Android will ask you to allow installing from unknown sources.
+**Install:** most phones from the last several years need the **arm64** APK. Use **armv7** for older
+or budget phones, or **universal** if you're unsure (it's larger but works everywhere). The APKs are
+debug-signed, so Android will ask you to allow installing from unknown sources.

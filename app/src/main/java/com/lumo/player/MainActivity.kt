@@ -620,6 +620,7 @@ class MainActivity : AppCompatActivity() {
             R.id.action_selection_share -> shareSelection()
             R.id.action_selection_delete -> confirmDelete(selectedVideos())
             R.id.action_dashboard -> startActivity(Intent(this, DashboardActivity::class.java))
+            R.id.action_download -> startActivity(Intent(this, com.lumo.player.download.DownloadActivity::class.java))
             R.id.action_view_settings -> ViewSettingsDialog.show(this) { newSettings ->
                 val needsReload = settings?.let {
                     it.showHidden != newSettings.showHidden ||

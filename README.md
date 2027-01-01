@@ -31,6 +31,19 @@ can't play a file.
 - Search, open a network stream by URL (http, https, HLS, DASH)
 - Shows up in "Open with" for video files in other apps
 
+**Downloader**
+- Download button in the top bar, or **Share → Download with Lumo Player** from another app
+- Paste a link from YouTube, Instagram, Facebook, X (Twitter) and the many other sites
+  [yt-dlp](https://github.com/yt-dlp/yt-dlp) supports
+- Preview with title, thumbnail and length; choose best quality, 4K–360p, or audio only (M4A),
+  with approximate sizes
+- Downloads run in the background with a progress notification, one at a time; cancel or retry
+- Videos are saved to Movies/LumoPlayer (and appear in the library), audio to Music/LumoPlayer
+- **Update downloader** in the menu fetches the newest yt-dlp when a site changes
+- Private posts and posts that need a login can't be downloaded. Only download videos you own or
+  have permission to save: YouTube's terms forbid downloading outside its app, which is also why
+  this feature keeps the app off Google Play
+
 **Player**
 - Swipe sideways to seek; swipe up/down on the left for brightness, on the right for volume,
   with an animated level bar
@@ -66,7 +79,8 @@ Push this folder to a GitHub repository. The included workflow
 ```
 ./gradlew assembleDebug
 ```
-The APK is written to `app/build/outputs/apk/debug/`.
+The APKs are written to `app/build/outputs/apk/debug/`: one per processor type (arm64, armv7,
+x86, x86_64) and a larger universal APK.
 
 ## Versions
 
@@ -78,6 +92,7 @@ The APK is written to `app/build/outputs/apk/debug/`.
 | minSdk | 26 (Android 8.0) |
 | Media3 (ExoPlayer) | 1.11.1 |
 | nextlib-media3ext (FFmpeg decoders) | 1.11.1-0.19.0 |
+| youtubedl-android (yt-dlp, Python, FFmpeg) | 0.17.3 |
 
 Media3 and nextlib are a matched pair: the first part of the nextlib version is the Media3
 version it was built against. Upgrade them together.

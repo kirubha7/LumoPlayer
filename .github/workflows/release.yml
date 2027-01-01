@@ -42,7 +42,10 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk "LumoPlayer-v${VERSION}.apk"
+          D=app/build/outputs/apk/debug
+          cp $D/app-arm64-v8a-debug.apk   "LumoPlayer-v${VERSION}-arm64.apk"
+          cp $D/app-armeabi-v7a-debug.apk "LumoPlayer-v${VERSION}-armv7.apk"
+          cp $D/app-universal-debug.apk   "LumoPlayer-v${VERSION}-universal.apk"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -51,4 +54,4 @@ jobs:
           name: Lumo Player v${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           body_path: .github/release-notes.md
-          files: LumoPlayer-v${{ env.VERSION }}.apk
+          files: LumoPlayer-v${{ env.VERSION }}-*.apk

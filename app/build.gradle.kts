@@ -12,8 +12,26 @@ android {
         applicationId = "com.lumo.player"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.3.0"
+    }
+
+    // One APK per processor type keeps downloads small (yt-dlp bundles Python for each),
+    // plus a universal APK that works on every phone.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            isUniversalApk = true
+        }
+    }
+
+    packaging {
+        // yt-dlp's runtime is unpacked from the native-library folder at first launch.
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     compileOptions {
@@ -49,4 +67,8 @@ dependencies {
 
     // Software (FFmpeg) audio/video decoders for formats the phone's hardware can't play.
     implementation("io.github.anilbeesetti:nextlib-media3ext:$media3Version-0.19.0")
+
+    // Video downloader: yt-dlp with its own Python and FFmpeg (for joining video and audio).
+    implementation("io.github.junkfood02.youtubedl-android:library:0.17.3")
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.17.3")
 }
