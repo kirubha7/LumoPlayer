@@ -167,6 +167,10 @@ app/src/main/res/layout/activity_player.xml   the player's on-screen controls
 - Multi-part downloads show a thin bar split into one segment per part
 - Tap the ⓘ button for Parts details: a summary, a map of the whole file and a progress ring for each part
 
+## Website
+
+https://kirubha7.github.io/LumoPlayer/ · [Privacy policy](https://kirubha7.github.io/LumoPlayer/privacy.html) · [Terms](https://kirubha7.github.io/LumoPlayer/terms.html)
+
 ## Licence
 
 Fonts bundled for the themes are under the SIL Open Font License (see `licenses/`): Open Sans,

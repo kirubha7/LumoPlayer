@@ -1,0 +1,91 @@
+:root {
+  --brand-start: #4A2A9A;
+  --brand-end: #1B2E6E;
+  --accent: #6A3DE8;
+  --gold: #F2B84B;
+  --bg: #FDF8FF;
+  --surface: #FFFFFF;
+  --text: #1D1B20;
+  --muted: #5F5B66;
+  --line: #E6E0EC;
+  --chip: #F1ECF4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #B69DFF;
+    --bg: #141218;
+    --surface: #1F1C25;
+    --text: #ECE6F0;
+    --muted: #B3ACBD;
+    --line: #36313F;
+    --chip: #2B2731;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.6;
+}
+a { color: var(--accent); }
+.wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+
+header.hero {
+  background: linear-gradient(135deg, var(--brand-start), var(--brand-end));
+  color: #fff;
+  border-radius: 0 0 32px 32px;
+  padding: 18px 0 56px;
+}
+nav { display: flex; align-items: center; gap: 18px; }
+nav .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 700; font-size: 18px; }
+nav .brand img { width: 34px; height: 34px; border-radius: 9px; }
+nav .links { margin-left: auto; display: flex; gap: 18px; flex-wrap: wrap; }
+nav .links a { color: rgba(255,255,255,0.88); text-decoration: none; font-size: 14px; }
+nav .links a:hover { color: #fff; text-decoration: underline; }
+
+.hero-body { display: flex; align-items: center; gap: 36px; margin-top: 40px; }
+.hero-body img.big { width: 150px; height: 150px; border-radius: 34px; box-shadow: 0 18px 40px rgba(0,0,0,0.3); flex-shrink: 0; }
+.hero-body h1 { margin: 0; font-size: 44px; line-height: 1.1; }
+.hero-body h1 span { display: block; font-size: 22px; font-weight: 600; color: var(--gold); margin-top: 6px; }
+.hero-body p { margin: 14px 0 22px; color: rgba(255,255,255,0.88); font-size: 17px; max-width: 520px; }
+.buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 26px; text-decoration: none; font-weight: 700; font-size: 15px; }
+.btn.primary { background: #fff; color: var(--brand-start); }
+.btn.ghost { border: 1.5px solid rgba(255,255,255,0.6); color: #fff; }
+.small { font-size: 13px; color: rgba(255,255,255,0.75); margin-top: 12px; }
+
+section { padding: 44px 0 8px; }
+section h2 { font-size: 26px; margin: 0 0 18px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+.card h3 { margin: 0 0 6px; font-size: 17px; }
+.card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+.card .icon { width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(135deg, var(--brand-start), var(--brand-end)); display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+.card .icon svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+ol.steps { padding-left: 20px; }
+ol.steps li { margin: 6px 0; }
+.note { background: var(--chip); border-radius: 14px; padding: 14px 16px; color: var(--muted); font-size: 14px; }
+
+article { padding: 36px 0 20px; }
+article h1 { font-size: 34px; margin: 0 0 4px; }
+article .updated { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+article h2 { font-size: 20px; margin: 28px 0 8px; }
+article p, article li { font-size: 15.5px; }
+article ul { padding-left: 22px; }
+
+footer { margin-top: 48px; border-top: 1px solid var(--line); padding: 22px 0 40px; color: var(--muted); font-size: 14px; }
+footer .row { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+footer .row .right { margin-left: auto; }
+
+@media (max-width: 640px) {
+  .hero-body { flex-direction: column; align-items: flex-start; gap: 22px; margin-top: 28px; }
+  .hero-body img.big { width: 96px; height: 96px; border-radius: 24px; }
+  .hero-body h1 { font-size: 34px; }
+  nav .links { gap: 12px; }
+  nav .links a:nth-child(-n+2) { display: none; }
+  footer .row .right { margin-left: 0; }
+}
