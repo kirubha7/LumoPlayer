@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The frame shared by the main screens: the logo-gradient header under the status bar and the
- * floating tabs above the navigation bar. Switching tabs swaps screens without an animation,
+ * bottom bar. Switching tabs swaps screens without an animation,
  * and the library (MainActivity) always stays underneath, so Back from another tab returns to it.
  */
 object AppChrome {
@@ -57,8 +57,8 @@ object AppChrome {
         val castBar: View? = activity.findViewById(R.id.castBar)
         val density = activity.resources.displayMetrics.density
         val headerBottom = header.paddingBottom
-        val tabsMargin = (18 * density).toInt()
-        val clearance = ((60 + 18 + 14) * density).toInt()
+        val barHeight = (64 * density).toInt()
+        val clearance = barHeight + (8 * density).toInt()
         val castBarSpace = ((60 + 10) * density).toInt()
         var lastBars = androidx.core.graphics.Insets.NONE
         var lastIme = 0
@@ -77,15 +77,15 @@ object AppChrome {
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             view.setPadding(bars.left, 0, bars.right, 0)
             header.setPadding(0, bars.top, 0, headerBottom)
-            (tabs.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin = tabsMargin + bars.bottom
-            tabs.requestLayout()
+            // The bar reaches the screen's bottom edge; its tabs sit above the navigation bar.
+            tabs.setPadding(0, 0, 0, bars.bottom)
             // Hide the tabs while the keyboard is open, so they don't sit on top of it.
             val keyboard = ime.bottom > bars.bottom
             tabs.visibility = if (keyboard) View.GONE else View.VISIBLE
             castBar?.let { bar ->
                 // Sits just above the tabs.
                 (bar.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin =
-                    tabsMargin + bars.bottom + ((60 + 10) * density).toInt()
+                    barHeight + bars.bottom + (10 * density).toInt()
                 bar.requestLayout()
                 bar.translationY = if (keyboard) bar.height.toFloat() * 3 else 0f
             }
@@ -155,6 +155,7 @@ object AppChrome {
                 Intent(activity, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, tab.name)
             BottomTabs.Tab.DOWNLOADS -> Intent(activity, DownloadActivity::class.java)
             BottomTabs.Tab.STORAGE -> Intent(activity, DashboardActivity::class.java)
+            BottomTabs.Tab.SETTINGS -> Intent(activity, com.pettagam.player.settings.SettingsActivity::class.java)
         }.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         activity.startActivity(intent, ActivityOptions.makeCustomAnimation(activity, 0, 0).toBundle())
         if (activity !is MainActivity) {

@@ -150,6 +150,10 @@ app/src/main/res/layout/activity_player.xml   the player's on-screen controls
 - File transfer, lock in private folder, convert to MP3, cut (trim)
 - A separate music player
 
+### Settings and bottom bar (2.2.0)
+- Full-width bottom bar with a name under every icon: Home, Downloads, Storage, Settings
+- Settings: Video (resume, screen fit, subtitle size, double-tap skip, software decoder, floating window), Downloads (Wi-Fi only, default quality, copied links, update downloader), Appearance (theme, library view) and About
+
 ### Cast to TV and downloader extras (2.1.0)
 - Play on TV: cast to smart TVs (DLNA) and Chromecast / Google TV on the same Wi-Fi, with no closed-source SDK; the player becomes a remote, and a small controller sits above the tabs
 - Downloads: pause and resume (keeps what was fetched), Pause all, "Download on Wi-Fi only", and a banner offering the link you copied

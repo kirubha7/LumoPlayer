@@ -78,6 +78,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabs: com.pettagam.player.ui.BottomTabs
     private lateinit var searchBox: android.widget.EditText
     private lateinit var searchRow: View
+    private var appliedLook = com.pettagam.player.ui.Look.MATERIAL
 
     /** True while the header row is a search field. */
     private var searchOpen = false
@@ -195,6 +196,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         com.pettagam.player.ui.AppTheme.apply(this)
+        appliedLook = com.pettagam.player.ui.AppTheme.look(this)
         super.onCreate(savedInstanceState)
         com.pettagam.player.ui.AppChrome.edgeToEdge(this)
         setContentView(R.layout.activity_main)
@@ -328,6 +330,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        // The theme can be changed in Settings while this screen waits underneath.
+        if (com.pettagam.player.ui.AppTheme.look(this) != appliedLook) {
+            recreate()
+            return
+        }
         // Reload every time the screen comes back: new downloads and watch progress show up.
         if (hasReadPermission()) reload() else render()
     }
@@ -707,38 +714,10 @@ class MainActivity : AppCompatActivity() {
                 measureFrameRatesIfNeeded()
             }
             R.id.action_open_url -> showOpenUrlDialog()
-            R.id.action_theme -> showThemePicker()
             R.id.action_refresh -> if (hasReadPermission()) reload() else requestReadPermission()
             else -> return super.onOptionsItemSelected(item)
         }
         return true
-    }
-
-    /** Material, Windows 11, macOS or Linux look; the screen is rebuilt to apply it. */
-    private fun showThemePicker() {
-        val looks = com.pettagam.player.ui.Look.entries
-        val current = com.pettagam.player.ui.AppTheme.look(this)
-        val labels = looks.map { look ->
-            android.text.SpannableStringBuilder().apply {
-                append(getString(look.label))
-                append("\n")
-                val start = length
-                append(getString(look.description))
-                setSpan(android.text.style.RelativeSizeSpan(0.8f), start, length, 0)
-                setSpan(android.text.style.ForegroundColorSpan(android.graphics.Color.GRAY), start, length, 0)
-            }
-        }.toTypedArray<CharSequence>()
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.theme)
-            .setSingleChoiceItems(labels, looks.indexOf(current)) { dialog, which ->
-                dialog.dismiss()
-                if (looks[which] != current) {
-                    com.pettagam.player.ui.AppTheme.setLook(this, looks[which])
-                    recreate()
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
     }
 
     private fun showOpenUrlDialog() {

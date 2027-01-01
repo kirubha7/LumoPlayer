@@ -88,6 +88,15 @@
             android:foregroundServiceType="dataSync" />
 
         <activity
+            android:name=".settings.SettingsActivity"
+            android:exported="false"
+            android:label="@string/tab_settings" />
+
+        <activity
+            android:name=".settings.SettingsPageActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".DashboardActivity"
             android:exported="false"
             android:label="@string/dashboard" />

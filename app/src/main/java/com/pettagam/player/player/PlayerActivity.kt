@@ -191,6 +191,7 @@ class PlayerActivity : AppCompatActivity() {
 
         pipSupported = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
         softwareDecoder = Prefs.softwareDecoder(this)
+        seekStepMs = Prefs.seekStepSeconds(this) * 1000L
         resizeIndex = Prefs.resizeMode(this).coerceIn(0, RESIZE_MODES.size - 1)
         playerView.resizeMode = RESIZE_MODES[resizeIndex]
         applySubtitleSize()
@@ -350,6 +351,9 @@ class PlayerActivity : AppCompatActivity() {
 
     // ================================================================ casting to a TV
 
+    /** How far a double tap jumps; set in Settings → Video. */
+    private var seekStepMs = DEFAULT_SEEK_STEP_MS
+
     private var remoteShown = false
     private var remoteSeeking = false
     private var lastTvPositionMs = 0L
@@ -369,8 +373,8 @@ class PlayerActivity : AppCompatActivity() {
             }
         }
         findViewById<View>(R.id.castPlayPause).setOnClickListener { CastManager.togglePlay() }
-        findViewById<View>(R.id.castReplay).setOnClickListener { CastManager.seekBy(-SEEK_STEP_MS) }
-        findViewById<View>(R.id.castForward).setOnClickListener { CastManager.seekBy(SEEK_STEP_MS) }
+        findViewById<View>(R.id.castReplay).setOnClickListener { CastManager.seekBy(-seekStepMs) }
+        findViewById<View>(R.id.castForward).setOnClickListener { CastManager.seekBy(seekStepMs) }
         findViewById<View>(R.id.castStop).setOnClickListener { CastManager.stop() } // the collector below returns to the phone
         findViewById<View>(R.id.castVolume).setOnClickListener { showCastVolume() }
         findViewById<SeekBar>(R.id.castSeek).setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -572,8 +576,8 @@ class PlayerActivity : AppCompatActivity() {
         val exo = ExoPlayer.Builder(this, renderersFactory)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
-            .setSeekBackIncrementMs(SEEK_STEP_MS)
-            .setSeekForwardIncrementMs(SEEK_STEP_MS)
+            .setSeekBackIncrementMs(seekStepMs)
+            .setSeekForwardIncrementMs(seekStepMs)
             .build()
 
         trackParameters?.let { exo.trackSelectionParameters = it }
@@ -588,7 +592,7 @@ class PlayerActivity : AppCompatActivity() {
         var position = startPositionMs
         if (position == C.TIME_UNSET) {
             // First time this video is opened in this session: continue where it was left.
-            position = Prefs.position(this, key)
+            position = if (Prefs.resumePlayback(this)) Prefs.position(this, key) else 0L
             if (position > 0L) flash(getString(R.string.resumed_from, formatDuration(position)))
         }
         currentKey = key
@@ -983,8 +987,8 @@ class PlayerActivity : AppCompatActivity() {
                 if (locked) return true
                 val width = gestureLayer.width
                 when {
-                    e.x < width * 0.35f -> seekBy(-SEEK_STEP_MS)
-                    e.x > width * 0.65f -> seekBy(SEEK_STEP_MS)
+                    e.x < width * 0.35f -> seekBy(-seekStepMs)
+                    e.x > width * 0.65f -> seekBy(seekStepMs)
                     else -> togglePlayPause()
                 }
                 return true
@@ -1538,7 +1542,7 @@ class PlayerActivity : AppCompatActivity() {
 
         private const val STATE_INDEX = "index"
         private const val STATE_POSITION = "position"
-        private const val SEEK_STEP_MS = 10_000L
+        private const val DEFAULT_SEEK_STEP_MS = 10_000L
         private const val CONTROLS_TIMEOUT_MS = 4_000L
 
         private val SPEEDS = floatArrayOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 3f, 4f)

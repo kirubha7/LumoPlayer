@@ -13,4 +13,6 @@
     <color name="tabs_background">#2B2930</color>
     <color name="tabs_icon">#CAC4D0</color>
     <color name="storage_other">#6E6878</color>
+    <color name="tab_pill">#4A4458</color>
+    <color name="tab_selected">#D9CCFF</color>
 </resources>

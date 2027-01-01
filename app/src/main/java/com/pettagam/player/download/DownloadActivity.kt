@@ -203,6 +203,10 @@ class DownloadActivity : AppCompatActivity() {
     /** Offers a link waiting on the clipboard, once per link, unless it's already in the box. */
     private fun offerCopiedLink() {
         val banner = findViewById<View>(R.id.clipBanner)
+        if (!com.pettagam.player.data.Prefs.offerCopiedLinks(this)) {
+            banner.visibility = View.GONE
+            return
+        }
         val link = try {
             val clipboard = getSystemService(android.content.ClipboardManager::class.java)
             val text = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
@@ -361,7 +365,11 @@ class DownloadActivity : AppCompatActivity() {
             picks,
         )
         // Default: 1080p when offered (a good size/quality balance), otherwise best.
-        selectedChoice = choices.indexOfFirst { it.height == 1080 }.takeIf { it >= 0 } ?: 0
+        // Settings → Downloads → Default quality; the closest one on offer that isn't higher.
+        val wanted = com.pettagam.player.data.Prefs.defaultQuality(this)
+        selectedChoice = if (wanted <= 0) 0 else {
+            choices.indexOfFirst { it.kind == QualityChoice.Kind.VIDEO && it.height in 1..wanted }.takeIf { it >= 0 } ?: 0
+        }
         qualityList.removeAllViews()
         choices.forEachIndexed { index, choice ->
             val row = LayoutInflater.from(this).inflate(R.layout.item_quality, qualityList, false)
@@ -696,45 +704,6 @@ class DownloadActivity : AppCompatActivity() {
     }
 
     // ---------------------------------------------------------------- menu
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.download, menu)
-        menu.findItem(R.id.action_wifi_only)?.isChecked = DownloadEngine.wifiOnly(this)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.action_update_engine -> updateEngine()
-            R.id.action_wifi_only -> {
-                val on = !item.isChecked
-                item.isChecked = on
-                DownloadEngine.setWifiOnly(this, on)
-                toast(getString(if (on) R.string.download_wifi_only_on else R.string.download_wifi_only_off))
-            }
-            R.id.action_open_folder -> {
-                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
-                finish()
-            }
-            else -> return super.onOptionsItemSelected(item)
-        }
-        return true
-    }
-
-    private fun updateEngine() {
-        toast(getString(R.string.download_updating))
-        lifecycleScope.launch {
-            try {
-                val version = DownloadEngine.updateEngine(this@DownloadActivity)
-                toast(
-                    if (version != null) getString(R.string.download_updated, version)
-                    else getString(R.string.download_up_to_date, DownloadEngine.engineVersion(this@DownloadActivity) ?: "")
-                )
-            } catch (e: Exception) {
-                toast(getString(R.string.download_update_failed))
-            }
-        }
-    }
 
     // ---------------------------------------------------------------- helpers
 

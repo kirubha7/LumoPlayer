@@ -5,18 +5,16 @@ import android.content.res.ColorStateList
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.transition.AutoTransition
-import androidx.transition.TransitionManager
+import com.google.android.material.color.MaterialColors
 import com.pettagam.player.R
 
 /**
- * The floating tab bar: Home, Downloads, Storage. The selected tab grows into a
- * logo-coloured pill with its name; the others show only their icon. Downloads can carry a count.
+ * The bottom bar: Home, Downloads, Storage and Settings. Every tab shows its name under its icon;
+ * the selected one gets a soft pill behind the icon and a bold name. Downloads can carry a count.
  */
 class BottomTabs @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     LinearLayout(context, attrs) {
@@ -25,9 +23,10 @@ class BottomTabs @JvmOverloads constructor(context: Context, attrs: AttributeSet
         HOME(R.drawable.ic_home, R.string.tab_home),
         DOWNLOADS(R.drawable.ic_download, R.string.tab_downloads),
         STORAGE(R.drawable.ic_pie, R.string.tab_storage),
+        SETTINGS(R.drawable.ic_settings, R.string.tab_settings),
     }
 
-    private class Cell(val root: FrameLayout, val pill: LinearLayout, val icon: ImageView, val label: TextView, val badge: TextView)
+    private class Cell(val root: LinearLayout, val pill: FrameLayout, val icon: ImageView, val label: TextView, val badge: TextView)
 
     var onSelect: ((Tab) -> Unit)? = null
     var selected: Tab = Tab.HOME
@@ -36,25 +35,32 @@ class BottomTabs @JvmOverloads constructor(context: Context, attrs: AttributeSet
 
     init {
         orientation = HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
         clipChildren = false
+        clipToPadding = false
         for (tab in Tab.entries) addCell(tab)
-        select(Tab.HOME, animate = false)
+        select(Tab.HOME)
     }
 
     private fun addCell(tab: Tab) {
-        val root = FrameLayout(context)
-        val pill = LinearLayout(context).apply {
-            orientation = HORIZONTAL
+        val root = LinearLayout(context).apply {
+            orientation = VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(12), 0, dp(14), 0)
+            clipChildren = false
+            clipToPadding = false
+            isClickable = true
+            isFocusable = true
+            contentDescription = context.getString(tab.label)
+            setOnClickListener { if (tab != selected) onSelect?.invoke(tab) }
         }
-        val iconBox = FrameLayout(context)
+        val pill = FrameLayout(context).apply {
+            clipChildren = false
+            clipToPadding = false
+        }
         val icon = ImageView(context).apply {
             setImageResource(tab.icon)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        iconBox.addView(icon, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+        pill.addView(icon, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
         val badge = TextView(context).apply {
             setBackgroundResource(R.drawable.bg_tab_badge)
             setTextColor(0xFFFFFFFF.toInt())
@@ -66,57 +72,43 @@ class BottomTabs @JvmOverloads constructor(context: Context, attrs: AttributeSet
             visibility = GONE
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        iconBox.addView(badge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, dp(16), Gravity.TOP or Gravity.END).apply {
-            topMargin = -dp(5)
-            marginEnd = -dp(8)
+        // Top-right of the icon, inside the pill, so nothing can cut it off.
+        pill.addView(badge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, dp(16), Gravity.TOP or Gravity.END).apply {
+            topMargin = -dp(2)
+            marginEnd = dp(6)
         })
-        iconBox.clipChildren = false
-        pill.addView(iconBox, LayoutParams(dp(22), dp(22)))
+        root.addView(pill, LayoutParams(dp(58), dp(30)))
         val label = TextView(context).apply {
             setText(tab.label)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(0xFFFFFFFF.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             maxLines = 1
         }
-        pill.addView(label, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
-        // The badge sticks out past the icon; without these it is cut off at the pill's padding
-        // whenever the tab isn't selected (the pill is then only as wide as the icon).
-        pill.clipChildren = false
-        pill.clipToPadding = false
-        root.clipChildren = false
-        root.clipToPadding = false
-        root.addView(pill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, dp(42), Gravity.CENTER))
-        root.contentDescription = context.getString(tab.label)
-        root.isClickable = true
-        root.isFocusable = true
-        root.setOnClickListener { if (tab != selected) onSelect?.invoke(tab) }
-        addView(root, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        root.addView(label, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
+        addView(root, LayoutParams(0, dp(64), 1f))
         cells[tab] = Cell(root, pill, icon, label, badge)
     }
 
-    fun select(tab: Tab, animate: Boolean = true) {
-        if (animate && isLaidOut) TransitionManager.beginDelayedTransition(this, AutoTransition().setDuration(180L))
+    fun select(tab: Tab, @Suppress("UNUSED_PARAMETER") animate: Boolean = true) {
         selected = tab
-        val idle = ColorStateList.valueOf(context.getColor(R.color.tabs_icon))
-        val white = ColorStateList.valueOf(0xFFFFFFFF.toInt())
+        val idle = context.getColor(R.color.tabs_icon)
+        val active = context.getColor(R.color.tab_selected)
+        val onSurface = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, active)
         for ((t, cell) in cells) {
             val on = t == tab
-            cell.pill.setBackgroundResource(if (on) R.drawable.bg_tab_selected else 0)
-            cell.icon.imageTintList = if (on) white else idle
-            cell.label.visibility = if (on) View.VISIBLE else View.GONE
+            cell.pill.setBackgroundResource(if (on) R.drawable.bg_tab_pill else 0)
+            cell.icon.imageTintList = ColorStateList.valueOf(if (on) active else idle)
+            cell.label.setTextColor(if (on) onSurface else idle)
+            cell.label.setTypeface(null, if (on) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             cell.root.isSelected = on
-            (cell.root.layoutParams as LayoutParams).weight = if (on) 2.2f else 1f
         }
-        requestLayout()
     }
 
     /** Shows a small count on the Downloads tab while downloads are queued or running. */
     fun setDownloadCount(count: Int) {
-        val badge = cells[Tab.DOWNLOADS]?.badge ?: return
-        badge.visibility = if (count > 0) VISIBLE else GONE
-        badge.text = if (count > 9) "9+" else count.toString()
-        cells[Tab.DOWNLOADS]?.root?.contentDescription = if (count > 0) {
+        val cell = cells[Tab.DOWNLOADS] ?: return
+        cell.badge.visibility = if (count > 0) VISIBLE else GONE
+        cell.badge.text = if (count > 9) "9+" else count.toString()
+        cell.root.contentDescription = if (count > 0) {
             "${context.getString(R.string.tab_downloads)} ($count)"
         } else {
             context.getString(R.string.tab_downloads)

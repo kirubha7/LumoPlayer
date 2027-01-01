@@ -39,4 +39,6 @@
     <color name="tabs_background">#FFFFFF</color>
     <color name="tabs_icon">#6B6575</color>
     <color name="storage_other">#B9B3C2</color>
+    <color name="tab_pill">#E4D9FF</color>
+    <color name="tab_selected">#3B1F9E</color>
 </resources>

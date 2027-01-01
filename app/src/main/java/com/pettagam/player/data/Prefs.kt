@@ -71,6 +71,10 @@ object Prefs {
     private const val KEY_SUBTITLE_SIZE = "subtitle_size"
     private const val KEY_SOFTWARE_DECODER = "software_decoder"
     private const val KEY_AUTO_PIP = "auto_pip"
+    private const val KEY_RESUME = "resume_playback"
+    private const val KEY_SEEK_STEP = "seek_step_seconds"
+    private const val KEY_DEFAULT_QUALITY = "default_quality"
+    private const val KEY_OFFER_COPIED = "offer_copied_links"
     private const val KEY_FAVOURITES = "favourites"
     private const val KEY_PLAYLISTS = "playlists"
 
@@ -141,6 +145,26 @@ object Prefs {
     fun autoPip(context: Context): Boolean = settings(context).getBoolean(KEY_AUTO_PIP, false)
     fun setAutoPip(context: Context, value: Boolean) =
         settings(context).edit().putBoolean(KEY_AUTO_PIP, value).apply()
+
+    /** Continue a video from where it was stopped (on by default). */
+    fun resumePlayback(context: Context): Boolean = settings(context).getBoolean(KEY_RESUME, true)
+    fun setResumePlayback(context: Context, value: Boolean) =
+        settings(context).edit().putBoolean(KEY_RESUME, value).apply()
+
+    /** Seconds skipped by a double tap (and by the ±10 buttons while casting). */
+    fun seekStepSeconds(context: Context): Int = settings(context).getInt(KEY_SEEK_STEP, 10)
+    fun setSeekStepSeconds(context: Context, value: Int) =
+        settings(context).edit().putInt(KEY_SEEK_STEP, value).apply()
+
+    /** Quality preselected in the download list, as a height; 0 means best. */
+    fun defaultQuality(context: Context): Int = settings(context).getInt(KEY_DEFAULT_QUALITY, 1080)
+    fun setDefaultQuality(context: Context, value: Int) =
+        settings(context).edit().putInt(KEY_DEFAULT_QUALITY, value).apply()
+
+    /** Show the "Copied link found" banner on the Downloads screen. */
+    fun offerCopiedLinks(context: Context): Boolean = settings(context).getBoolean(KEY_OFFER_COPIED, true)
+    fun setOfferCopiedLinks(context: Context, value: Boolean) =
+        settings(context).edit().putBoolean(KEY_OFFER_COPIED, value).apply()
 
     // ---- Resume positions, keyed by the video's URI
 

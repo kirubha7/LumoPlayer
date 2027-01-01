@@ -1,14 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Floating white pill with the four main tabs. -->
+<!-- Bottom bar: Home, Downloads, Storage, Settings, each with its name under the icon. -->
 <com.pettagam.player.ui.BottomTabs xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/bottomTabs"
     android:layout_width="match_parent"
-    android:layout_height="60dp"
+    android:layout_height="wrap_content"
     android:layout_gravity="bottom"
-    android:layout_marginStart="20dp"
-    android:layout_marginEnd="20dp"
-    android:layout_marginBottom="18dp"
-    android:background="@drawable/bg_bottom_tabs"
-    android:elevation="10dp"
-    android:paddingStart="8dp"
-    android:paddingEnd="8dp" />
+    android:background="@color/tabs_background"
+    android:elevation="12dp" />

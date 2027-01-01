@@ -10,7 +10,7 @@ These builds are signed for testing, not for the Play Store, so Android may warn
 **New app ID in 2.0.0:** the app is now `com.pettagam.player` (it was `com.lumo.player`). It installs as a new app next to any older version, starting fresh; uninstall the old one afterwards.
 
 **What's in it**
-- Library with Home, Downloads and Storage tabs, a header in the logo colours, and search in the header row
+- Library with Home, Downloads, Storage and Settings tabs, a header in the logo colours, and search in the header row
 - Folder cards showing the app each folder came from (Instagram, WhatsApp, Telegram…), NEW badges, video count and size
 - Continue watching row, favourites and playlists
 - Player: swipe to seek, brightness and volume (now smooth, no lag), double-tap, pinch to zoom, subtitles, audio tracks, speed, A-B repeat, sleep timer, picture-in-picture, FFmpeg software decoding
