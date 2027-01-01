@@ -32,19 +32,17 @@ import com.lumo.player.data.VideoRepository
 import com.lumo.player.player.PlayerActivity
 import com.lumo.player.ui.AppChrome
 import com.lumo.player.ui.BottomTabs
-import com.lumo.player.ui.FileTypeIcon
 import com.lumo.player.ui.FlowLayout
 import com.lumo.player.ui.ThumbnailLoader
-import com.lumo.player.ui.TreemapView
-import java.util.Locale
+import com.lumo.player.ui.DonutView
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Storage: how much of the phone videos take, three small numbers, the folders as a treemap
- * sized by space (tap one to open it), file types, and the largest videos (tap one to play it).
+ * Storage: how much of the phone videos take, a strip of four numbers, a donut of space per
+ * folder, the top folders by size or count (tap one to open it), and the largest videos.
  */
 class DashboardActivity : AppCompatActivity() {
 
@@ -110,10 +108,11 @@ class DashboardActivity : AppCompatActivity() {
             resources.getQuantityString(R.plurals.video_count, videos.size, videos.size),
             folders.size,
         )
+        folderStats = folders
         showPhone(totalBytes, phone)
-        showStats(videos, extras, totalBytes)
-        showTreemap(folders)
-        showTypes(videos, totalBytes)
+        showStats(videos, extras, totalBytes, folders.size)
+        showDonut(folders, totalBytes)
+        showFolders()
         showLargest(videos)
     }
 
@@ -168,22 +167,22 @@ class DashboardActivity : AppCompatActivity() {
         legend.addView(legendItem(getString(R.string.storage_free, size(free)), getColor(R.color.chip_background), outlined = true))
     }
 
-    // ---------------------------------------------------------------- numbers
+    // ---------------------------------------------------------------- stat strip
 
-    private fun showStats(videos: List<Video>, extras: VideoExtras, totalBytes: Long) {
+    private fun showStats(videos: List<Video>, extras: VideoExtras, totalBytes: Long, folderCount: Int) {
         val row = findViewById<LinearLayout>(R.id.stats)
         row.removeAllViews()
-        val watched = videos.count { extras.status(it) == 2 }
         val stats = listOf(
-            size(totalBytes) to resources.getQuantityString(R.plurals.video_count, videos.size, videos.size),
-            videos.count { extras.isNew(it) }.toString() to getString(R.string.stat_new_week),
-            "${if (videos.isNotEmpty()) watched * 100 / videos.size else 0}%" to getString(R.string.stat_watched).lowercase(),
+            videos.size.toString() to getString(R.string.stat_videos),
+            size(totalBytes) to getString(R.string.stat_size),
+            folderCount.toString() to getString(R.string.stat_folders),
+            videos.count { extras.isNew(it) }.toString() to getString(R.string.stat_new),
         )
         stats.forEachIndexed { i, (value, label) ->
             val chip = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundResource(R.drawable.bg_stat_chip)
-                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setPadding(dp(10), dp(8), dp(8), dp(8))
             }
             chip.addView(TextView(this).apply {
                 text = value
@@ -204,33 +203,96 @@ class DashboardActivity : AppCompatActivity() {
         }
     }
 
-    // ---------------------------------------------------------------- treemap
+    // ---------------------------------------------------------------- donut
 
-    private fun showTreemap(folders: List<FolderStat>) {
-        val top = folders.filter { it.bytes > 0L }.take(TREEMAP_FOLDERS)
-        val rest = folders.filter { it !in top }
-        val blocks = top.mapIndexed { i, f ->
-            TreemapView.Block(
-                f.name,
-                "${size(f.bytes)} • ${f.count}",
-                f.bytes.toDouble(),
-                seriesColors[i % seriesColors.size],
-            )
-        }.toMutableList()
-        if (rest.isNotEmpty()) {
-            blocks += TreemapView.Block(
-                getString(R.string.others),
-                "${size(rest.sumOf { it.bytes })} • ${rest.sumOf { it.count }}",
-                rest.sumOf { it.bytes }.toDouble(),
-                getColor(R.color.series_others),
-            )
+    /** Space per folder: the top five in colour, the rest as "Others". */
+    private fun showDonut(folders: List<FolderStat>, totalBytes: Long) {
+        val whole = totalBytes.coerceAtLeast(1L).toDouble()
+        val top = folders.take(DONUT_FOLDERS)
+        val rest = totalBytes - top.sumOf { it.bytes }
+        val parts = top.map { it.name to it.bytes }.toMutableList()
+        if (rest > 0L) parts += getString(R.string.others) to rest
+        val colors = IntArray(parts.size) { i -> if (i < top.size) seriesColors[i] else getColor(R.color.series_others) }
+        findViewById<DonutView>(R.id.donut).set(
+            FloatArray(parts.size) { (parts[it].second / whole).toFloat() },
+            colors,
+            size(totalBytes),
+            getString(R.string.stat_videos).lowercase(),
+        )
+        val legend = findViewById<LinearLayout>(R.id.donutLegend)
+        legend.removeAllViews()
+        parts.forEachIndexed { i, (name, bytes) ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(2), 0, dp(2))
+            }
+            item.addView(View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(colors[i])
+                }
+            }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(6) })
+            item.addView(TextView(this).apply {
+                text = name
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            item.addView(TextView(this).apply {
+                text = getString(R.string.percent_of_total, (bytes * 100.0 / whole).roundToInt())
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextColor(MaterialColors.getColor(this, android.R.attr.textColorSecondary))
+            })
+            legend.addView(item)
         }
-        val view = findViewById<TreemapView>(R.id.treemap)
-        view.set(blocks)
-        // Block i is top[i]; the last block, "Others", is not a folder to open.
-        view.onBlockClick = { index -> top.getOrNull(index)?.let(::openFolder) }
-        view.alpha = 0f
-        view.animate().alpha(1f).setDuration(300L).start()
+    }
+
+    // ---------------------------------------------------------------- top folders
+
+    private var folderStats: List<FolderStat> = emptyList()
+    private var bySize = true
+
+    private fun showFolders() {
+        val sizeTab = findViewById<TextView>(R.id.metricSize)
+        val countTab = findViewById<TextView>(R.id.metricCount)
+        fun style(tab: TextView, on: Boolean) {
+            tab.setBackgroundResource(if (on) R.drawable.bg_card_soft else 0)
+            tab.setTextColor(if (on) getColor(R.color.brand) else MaterialColors.getColor(tab, android.R.attr.textColorSecondary))
+        }
+        style(sizeTab, bySize)
+        style(countTab, !bySize)
+        sizeTab.setOnClickListener { if (!bySize) { bySize = true; showFolders() } }
+        countTab.setOnClickListener { if (bySize) { bySize = false; showFolders() } }
+
+        val ranked = if (bySize) folderStats.sortedByDescending { it.bytes } else folderStats.sortedByDescending { it.count }
+        val top = ranked.take(TOP_FOLDERS)
+        fun valueOf(f: FolderStat) = if (bySize) f.bytes.toDouble() else f.count.toDouble()
+        val max = top.maxOfOrNull { valueOf(it) }?.coerceAtLeast(1.0) ?: 1.0
+        val colorFor = folderStats.sortedByDescending { it.bytes }.take(DONUT_FOLDERS)
+            .mapIndexed { i, f -> f.bucket to seriesColors[i] }.toMap()
+        val rows = findViewById<LinearLayout>(R.id.folderRows)
+        rows.removeAllViews()
+        top.forEachIndexed { i, f ->
+            val row = LayoutInflater.from(this).inflate(R.layout.item_folder_bar, rows, false)
+            val countText = resources.getQuantityString(R.plurals.video_count, f.count, f.count)
+            row.findViewById<TextView>(R.id.fbName).text = f.name
+            row.findViewById<TextView>(R.id.fbOther).text = if (bySize) countText else size(f.bytes)
+            row.findViewById<TextView>(R.id.fbValue).text = if (bySize) size(f.bytes) else countText
+            row.findViewById<View>(R.id.fbBar).clipToOutline = true
+            val fraction = (valueOf(f) / max).toFloat().coerceIn(0.02f, 1f)
+            val fill = row.findViewById<View>(R.id.fbFill)
+            fill.setBackgroundColor(colorFor[f.bucket] ?: getColor(R.color.series_others))
+            fill.layoutParams = (fill.layoutParams as LinearLayout.LayoutParams).apply { weight = fraction }
+            val rest = row.findViewById<View>(R.id.fbRest)
+            rest.layoutParams = (rest.layoutParams as LinearLayout.LayoutParams).apply { weight = 1f - fraction }
+            fill.pivotX = 0f
+            fill.scaleX = 0f
+            fill.animate().scaleX(1f).setStartDelay(50L * i).setDuration(400L).setInterpolator(DecelerateInterpolator()).start()
+            row.setOnClickListener { openFolder(f) }
+            rows.addView(row)
+        }
     }
 
     private fun openFolder(f: FolderStat) {
@@ -246,54 +308,24 @@ class DashboardActivity : AppCompatActivity() {
         overridePendingTransition(0, 0)
     }
 
-    // ---------------------------------------------------------------- file types
-
-    private fun showTypes(videos: List<Video>, totalBytes: Long) {
-        val byType = videos.groupBy { Library.extension(it).ifEmpty { "?" }.uppercase(Locale.US) }
-            .map { (ext, list) -> ext to list.sumOf { it.sizeBytes } }
-            .sortedByDescending { it.second }
-        val bar = findViewById<LinearLayout>(R.id.typeBar)
-        val legend = findViewById<FlowLayout>(R.id.typeLegend)
-        bar.removeAllViews()
-        legend.removeAllViews()
-        bar.clipToOutline = true
-        val shown = byType.take(5)
-        for ((ext, bytes) in shown) {
-            val color = FileTypeIcon.colorFor(ext)
-            addSegment(bar, bytes.toFloat(), color)
-            legend.addView(legendItem(getString(R.string.storage_type_item, ext, size(bytes)), color))
-        }
-        val rest = totalBytes - shown.sumOf { it.second }
-        if (rest > 0L) {
-            addSegment(bar, rest.toFloat(), getColor(R.color.series_others))
-            legend.addView(legendItem(getString(R.string.storage_type_item, getString(R.string.others), size(rest)), getColor(R.color.series_others)))
-        }
-        growIn(bar)
-    }
-
     // ---------------------------------------------------------------- largest videos
 
     private fun showLargest(videos: List<Video>) {
-        val rows = findViewById<LinearLayout>(R.id.largestRows)
-        rows.removeAllViews()
+        val row = findViewById<LinearLayout>(R.id.largestRows)
+        row.removeAllViews()
         for (video in videos.sortedByDescending { it.sizeBytes }.take(LARGEST)) {
-            val row = LayoutInflater.from(this).inflate(R.layout.item_largest, rows, false)
-            row.findViewById<View>(R.id.thumbFrame).clipToOutline = true
-            ThumbnailLoader.load(lifecycleScope, row.findViewById(R.id.thumb), video)
-            row.findViewById<TextView>(R.id.largestTitle).text = Library.titleWithoutExtension(video)
-            row.findViewById<TextView>(R.id.largestFolder).text = video.folderName
-            row.findViewById<TextView>(R.id.largestSize).apply {
+            val tile = LayoutInflater.from(this).inflate(R.layout.item_largest_tile, row, false)
+            tile.findViewById<View>(R.id.tileThumbFrame).clipToOutline = true
+            ThumbnailLoader.load(lifecycleScope, tile.findViewById(R.id.tileThumb), video)
+            tile.findViewById<TextView>(R.id.tileTitle).text = Library.titleWithoutExtension(video)
+            tile.findViewById<TextView>(R.id.tileSize).apply {
                 text = size(video.sizeBytes)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setTextColor(Color.WHITE)
                 background = GradientDrawable().apply {
                     setColor(sizeColor(video.sizeBytes))
                     cornerRadius = dp(6).toFloat()
                 }
-                setPadding(dp(7), dp(2), dp(7), dp(2))
             }
-            row.setOnClickListener {
+            tile.setOnClickListener {
                 PlayQueue.items = listOf(QueueItem(video.uri, video.title, video.path))
                 PlayQueue.startIndex = 0
                 startActivity(
@@ -302,7 +334,7 @@ class DashboardActivity : AppCompatActivity() {
                         .putExtra(PlayerActivity.EXTRA_FROM_LIBRARY, true)
                 )
             }
-            rows.addView(row)
+            row.addView(tile)
         }
     }
 
@@ -356,8 +388,9 @@ class DashboardActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
     private companion object {
-        const val TREEMAP_FOLDERS = 7
-        const val LARGEST = 5
+        const val DONUT_FOLDERS = 5
+        const val TOP_FOLDERS = 6
+        const val LARGEST = 10
         const val GB = 1_000_000_000L
     }
 }

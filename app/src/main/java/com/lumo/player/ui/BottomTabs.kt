@@ -15,7 +15,7 @@ import androidx.transition.TransitionManager
 import com.lumo.player.R
 
 /**
- * The floating tab bar: Home, Videos, Downloads, Storage. The selected tab grows into a
+ * The floating tab bar: Home, Downloads, Storage. The selected tab grows into a
  * logo-coloured pill with its name; the others show only their icon. Downloads can carry a count.
  */
 class BottomTabs @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
@@ -23,7 +23,6 @@ class BottomTabs @JvmOverloads constructor(context: Context, attrs: AttributeSet
 
     enum class Tab(val icon: Int, val label: Int) {
         HOME(R.drawable.ic_home, R.string.tab_home),
-        VIDEOS(R.drawable.ic_video_library, R.string.tab_videos),
         DOWNLOADS(R.drawable.ic_download, R.string.tab_downloads),
         STORAGE(R.drawable.ic_pie, R.string.tab_storage),
     }

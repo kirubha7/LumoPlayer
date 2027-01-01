@@ -320,7 +320,6 @@
     <string name="parts_dash">—</string>
     <string name="download_percent">%1$d%%</string>
     <string name="tab_home">Home</string>
-    <string name="tab_videos">Videos</string>
     <string name="tab_downloads">Downloads</string>
     <string name="tab_storage">Storage</string>
     <string name="continue_watching">Continue watching</string>
@@ -335,4 +334,5 @@
     <string name="stat_new_week">new this week</string>
     <string name="storage_type_item">%1$s %2$s</string>
     <string name="storage_summary">%1$s • %2$d folders</string>
+    <string name="clear_link">Clear link</string>
 </resources>

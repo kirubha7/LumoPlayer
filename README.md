@@ -152,9 +152,10 @@ app/src/main/res/layout/activity_player.xml   the player's on-screen controls
 
 ### New look (1.8.0)
 - Header in the logo's purple-to-indigo gradient, with a search box on the library
-- Floating bottom tabs: Home, Videos, Downloads (with a count while downloading) and Storage
-- Home shows a "Continue watching" row above your folders; Videos lists every video
-- Storage: how much of the phone videos use, a treemap of folders by size, file types and the largest videos
+- Floating bottom tabs: Home, Downloads (with a count while downloading) and Storage
+- Home shows a "Continue watching" row above your folders
+- Storage: how much of the phone videos use, a stat strip, a donut of space per folder, top folders by size or count, and the largest videos
+- Download link box: Paste when empty, Clear (✕) once a link is in it
 
 ### Download parts (1.7.0)
 - Each download shows its percentage, "X MB of Y MB", speed, time left and number of parts

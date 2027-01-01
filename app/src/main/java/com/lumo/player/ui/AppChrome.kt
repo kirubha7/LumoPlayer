@@ -37,7 +37,7 @@ object AppChrome {
 
     /**
      * After setContentView. [scrolling] gets bottom padding so its last row clears the tabs.
-     * [onLocalTab] handles tabs the current screen can show itself (the library's Home and Videos);
+     * [onLocalTab] handles tabs the current screen can show itself (the library's Home);
      * return true when handled.
      */
     fun attach(
@@ -92,7 +92,7 @@ object AppChrome {
     /** Opens the screen for [tab]. Screens other than the library close as they are left. */
     fun open(activity: Activity, tab: BottomTabs.Tab) {
         val intent = when (tab) {
-            BottomTabs.Tab.HOME, BottomTabs.Tab.VIDEOS ->
+            BottomTabs.Tab.HOME ->
                 Intent(activity, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, tab.name)
             BottomTabs.Tab.DOWNLOADS -> Intent(activity, DownloadActivity::class.java)
             BottomTabs.Tab.STORAGE -> Intent(activity, DashboardActivity::class.java)

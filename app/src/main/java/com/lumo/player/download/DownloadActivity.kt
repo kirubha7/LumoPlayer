@@ -103,7 +103,13 @@ class DownloadActivity : AppCompatActivity() {
 
 
         buildSiteChips()
-        urlLayout.setEndIconOnClickListener { pasteFromClipboard() }
+        // The box's end button: Paste while it is empty, Clear once it has a link.
+        updateUrlEndIcon()
+        urlInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) = updateUrlEndIcon()
+        })
         fetchButton.setOnClickListener { fetch() }
         urlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO) {
@@ -166,6 +172,27 @@ class DownloadActivity : AppCompatActivity() {
 
     private fun extractUrl(text: String): String? =
         URL_PATTERN.find(text)?.value?.trimEnd('.', ',', ')', '!', '?')
+
+    private fun updateUrlEndIcon() {
+        val empty = urlInput.text.isNullOrEmpty()
+        val wasEmpty = urlLayout.tag as? Boolean
+        if (wasEmpty == empty) return
+        urlLayout.tag = empty
+        if (empty) {
+            urlLayout.setEndIconDrawable(R.drawable.ic_paste)
+            urlLayout.endIconContentDescription = getString(R.string.paste)
+            urlLayout.setEndIconOnClickListener { pasteFromClipboard() }
+        } else {
+            urlLayout.setEndIconDrawable(R.drawable.ic_close)
+            urlLayout.endIconContentDescription = getString(R.string.clear_link)
+            urlLayout.setEndIconOnClickListener {
+                urlInput.setText("")
+                urlLayout.error = null
+                fetchError.visibility = View.GONE
+                urlInput.requestFocus()
+            }
+        }
+    }
 
     private fun pasteFromClipboard() {
         val clipboard = getSystemService(ClipboardManager::class.java)

@@ -78,7 +78,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabs: com.lumo.player.ui.BottomTabs
     private lateinit var searchBox: android.widget.EditText
 
-    /** Home (folders, continue watching) or Videos (every video in one list). */
+    /** The library is the Home tab. */
     private var tab = com.lumo.player.ui.BottomTabs.Tab.HOME
     private lateinit var list: RecyclerView
     private lateinit var emptyView: View
@@ -204,7 +204,7 @@ class MainActivity : AppCompatActivity() {
         searchBox = findViewById(R.id.headerSearch)
         tab = tabFrom(savedInstanceState?.getString(STATE_TAB) ?: intent?.getStringExtra(EXTRA_TAB))
         tabs = com.lumo.player.ui.AppChrome.attach(this, tab, list) { picked ->
-            val local = picked == com.lumo.player.ui.BottomTabs.Tab.HOME || picked == com.lumo.player.ui.BottomTabs.Tab.VIDEOS
+            val local = picked == com.lumo.player.ui.BottomTabs.Tab.HOME
             if (local) switchTab(picked)
             local
         }
@@ -270,7 +270,7 @@ class MainActivity : AppCompatActivity() {
     private fun tabFrom(name: String?): com.lumo.player.ui.BottomTabs.Tab =
         com.lumo.player.ui.BottomTabs.Tab.entries.firstOrNull { it.name == name } ?: com.lumo.player.ui.BottomTabs.Tab.HOME
 
-    /** Home and Videos are two views of this screen; switching starts at the top of the new one. */
+    /** Selecting Home again while in a folder returns to the top level. */
     private fun switchTab(next: com.lumo.player.ui.BottomTabs.Tab) {
         tabs.select(next)
         if (next == tab) return
@@ -533,9 +533,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         val here = location.lastOrNull()
-        if (here == null && tab == com.lumo.player.ui.BottomTabs.Tab.VIDEOS) {
-            return Screen(getString(R.string.tab_videos), items(sort(videos, s)), canGoBack = false)
-        }
         if (here == null) {
             return Screen(appName, continueWatching() + specialGroups() + rootEntries(s), canGoBack = false)
         }

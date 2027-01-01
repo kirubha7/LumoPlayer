@@ -87,7 +87,7 @@
                             android:layout_marginTop="8dp" />
                     </LinearLayout>
 
-                    <!-- Three small numbers -->
+                    <!-- Stat strip: videos, size, folders, new -->
                     <LinearLayout
                         android:id="@+id/stats"
                         android:layout_width="match_parent"
@@ -95,7 +95,32 @@
                         android:layout_marginTop="10dp"
                         android:orientation="horizontal" />
 
-                    <!-- Treemap of folders -->
+                    <!-- Donut of space per folder, with a legend -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_card_soft"
+                        android:elevation="1dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="14dp">
+
+                        <com.lumo.player.ui.DonutView
+                            android:id="@+id/donut"
+                            android:layout_width="112dp"
+                            android:layout_height="112dp" />
+
+                        <LinearLayout
+                            android:id="@+id/donutLegend"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+
+                    <!-- Top folders, by size or by count -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -107,65 +132,78 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="@string/storage_where"
+                            android:text="@string/top_folders"
                             android:textColor="?attr/colorOnSurface"
                             android:textSize="15sp"
                             android:textStyle="bold" />
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/storage_tap_hint"
-                            android:textColor="?android:attr/textColorSecondary"
-                            android:textSize="11sp" />
+                            android:background="@drawable/bg_stat_chip"
+                            android:orientation="horizontal"
+                            android:padding="2dp">
+
+                            <TextView
+                                android:id="@+id/metricSize"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:paddingStart="12dp"
+                                android:paddingTop="5dp"
+                                android:paddingEnd="12dp"
+                                android:paddingBottom="5dp"
+                                android:text="@string/by_size"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/metricCount"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:paddingStart="12dp"
+                                android:paddingTop="5dp"
+                                android:paddingEnd="12dp"
+                                android:paddingBottom="5dp"
+                                android:text="@string/by_count"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
                     </LinearLayout>
 
-                    <com.lumo.player.ui.TreemapView
-                        android:id="@+id/treemap"
-                        android:layout_width="match_parent"
-                        android:layout_height="220dp"
-                        android:layout_marginTop="8dp" />
-
-                    <!-- File types -->
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:text="@string/file_types"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
                     <LinearLayout
-                        android:id="@+id/typeBar"
-                        android:layout_width="match_parent"
-                        android:layout_height="10dp"
-                        android:layout_marginTop="8dp"
-                        android:background="@drawable/bg_rounded_clip"
-                        android:orientation="horizontal" />
-
-                    <com.lumo.player.ui.FlowLayout
-                        android:id="@+id/typeLegend"
+                        android:id="@+id/folderRows"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp" />
+                        android:layout_marginTop="4dp"
+                        android:orientation="vertical" />
 
-                    <!-- Largest videos -->
+                    <!-- Largest videos, as a sideways row -->
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
+                        android:layout_marginTop="14dp"
                         android:text="@string/largest_videos"
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
-                    <LinearLayout
-                        android:id="@+id/largestRows"
+                    <HorizontalScrollView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:orientation="vertical" />
+                        android:layout_marginStart="-16dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginEnd="-16dp"
+                        android:clipToPadding="false"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="6dp"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:id="@+id/largestRows"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal" />
+                    </HorizontalScrollView>
                 </LinearLayout>
             </androidx.core.widget.NestedScrollView>
 
