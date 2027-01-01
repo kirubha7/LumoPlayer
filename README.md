@@ -150,6 +150,12 @@ app/src/main/res/layout/activity_player.xml   the player's on-screen controls
 - File transfer, lock in private folder, convert to MP3, cut (trim)
 - A separate music player
 
+### New look (1.8.0)
+- Header in the logo's purple-to-indigo gradient, with a search box on the library
+- Floating bottom tabs: Home, Videos, Downloads (with a count while downloading) and Storage
+- Home shows a "Continue watching" row above your folders; Videos lists every video
+- Storage: how much of the phone videos use, a treemap of folders by size, file types and the largest videos
+
 ### Download parts (1.7.0)
 - Each download shows its percentage, "X MB of Y MB", speed, time left and number of parts
 - Multi-part downloads show a thin bar split into one segment per part

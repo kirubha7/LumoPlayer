@@ -85,13 +85,10 @@ class DownloadActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         com.lumo.player.ui.AppTheme.apply(this)
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        com.lumo.player.ui.AppChrome.edgeToEdge(this)
         setContentView(R.layout.activity_download)
-
-        val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
-        setSupportActionBar(toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        toolbar.setNavigationOnClickListener { finish() }
+        com.lumo.player.ui.AppChrome.attach(this, com.lumo.player.ui.BottomTabs.Tab.DOWNLOADS, findViewById(R.id.scroll))
+        supportActionBar?.setTitle(R.string.tab_downloads)
 
         urlLayout = findViewById(R.id.urlLayout)
         urlInput = findViewById(R.id.urlInput)
@@ -104,16 +101,6 @@ class DownloadActivity : AppCompatActivity() {
         downloadRows = findViewById(R.id.downloadRows)
         downloadsHeader = findViewById(R.id.downloadsHeader)
 
-        val root: View = findViewById(R.id.root)
-        val scroll: View = findViewById(R.id.scroll)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
-            )
-            view.setPadding(bars.left, bars.top, bars.right, 0)
-            scroll.setPadding(0, 0, 0, bars.bottom)
-            insets
-        }
 
         buildSiteChips()
         urlLayout.setEndIconOnClickListener { pasteFromClipboard() }

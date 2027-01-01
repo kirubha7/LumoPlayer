@@ -34,4 +34,9 @@
     <color name="linux_background">#FAFAFA</color>
     <color name="linux_surface">#FFFFFF</color>
     <color name="info_button">#296A3DE8</color>
+    <color name="brand_start">#4A2A9A</color>
+    <color name="brand_end">#1B2E6E</color>
+    <color name="tabs_background">#FFFFFF</color>
+    <color name="tabs_icon">#6B6575</color>
+    <color name="storage_other">#B9B3C2</color>
 </resources>

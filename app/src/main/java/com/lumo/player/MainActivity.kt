@@ -75,6 +75,11 @@ import kotlinx.coroutines.withContext
 class MainActivity : AppCompatActivity() {
 
     private lateinit var toolbar: MaterialToolbar
+    private lateinit var tabs: com.lumo.player.ui.BottomTabs
+    private lateinit var searchBox: android.widget.EditText
+
+    /** Home (folders, continue watching) or Videos (every video in one list). */
+    private var tab = com.lumo.player.ui.BottomTabs.Tab.HOME
     private lateinit var list: RecyclerView
     private lateinit var emptyView: View
     private lateinit var emptyText: TextView
@@ -175,7 +180,11 @@ class MainActivity : AppCompatActivity() {
                 clearSelection()
                 return
             }
-            if (location.isNotEmpty()) location.removeAt(location.size - 1)
+            when {
+                query.isNotBlank() -> searchBox.setText("")
+                location.isNotEmpty() -> location.removeAt(location.size - 1)
+                tab != com.lumo.player.ui.BottomTabs.Tab.HOME -> switchTab(com.lumo.player.ui.BottomTabs.Tab.HOME)
+            }
             render()
         }
     }
@@ -183,7 +192,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         com.lumo.player.ui.AppTheme.apply(this)
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        com.lumo.player.ui.AppChrome.edgeToEdge(this)
         setContentView(R.layout.activity_main)
 
         toolbar = findViewById(R.id.toolbar)
@@ -192,17 +201,29 @@ class MainActivity : AppCompatActivity() {
         emptyText = findViewById(R.id.emptyText)
         grantButton = findViewById(R.id.grantButton)
         loading = findViewById(R.id.loading)
-        setSupportActionBar(toolbar)
-
-        // The app draws behind the status and navigation bars; keep content clear of them.
-        val root: View = findViewById(R.id.root)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            view.setPadding(bars.left, bars.top, bars.right, 0)
-            list.setPadding(0, 0, 0, bars.bottom)
-            insets
+        searchBox = findViewById(R.id.headerSearch)
+        tab = tabFrom(savedInstanceState?.getString(STATE_TAB) ?: intent?.getStringExtra(EXTRA_TAB))
+        tabs = com.lumo.player.ui.AppChrome.attach(this, tab, list) { picked ->
+            val local = picked == com.lumo.player.ui.BottomTabs.Tab.HOME || picked == com.lumo.player.ui.BottomTabs.Tab.VIDEOS
+            if (local) switchTab(picked)
+            local
+        }
+        searchBox.visibility = View.VISIBLE
+        searchBox.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(text: android.text.Editable?) {
+                val next = text?.toString().orEmpty()
+                if (next == query) return
+                query = next
+                render()
+            }
+        })
+        searchBox.setOnEditorActionListener { view, _, _ ->
+            (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .hideSoftInputFromWindow(view.windowToken, 0)
+            view.clearFocus()
+            true
         }
 
         adapter = LibraryAdapter(
@@ -236,7 +257,28 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (openFolderFromIntent(intent)) render()
+        intent.getStringExtra(EXTRA_TAB)?.let {
+            intent.removeExtra(EXTRA_TAB)
+            switchTab(tabFrom(it))
+        }
+        if (openFolderFromIntent(intent)) {
+            if (tab != com.lumo.player.ui.BottomTabs.Tab.HOME) switchTab(com.lumo.player.ui.BottomTabs.Tab.HOME)
+            render()
+        }
+    }
+
+    private fun tabFrom(name: String?): com.lumo.player.ui.BottomTabs.Tab =
+        com.lumo.player.ui.BottomTabs.Tab.entries.firstOrNull { it.name == name } ?: com.lumo.player.ui.BottomTabs.Tab.HOME
+
+    /** Home and Videos are two views of this screen; switching starts at the top of the new one. */
+    private fun switchTab(next: com.lumo.player.ui.BottomTabs.Tab) {
+        tabs.select(next)
+        if (next == tab) return
+        tab = next
+        selected.clear()
+        location.clear()
+        render()
+        list.scrollToPosition(0)
     }
 
     /** The dashboard can ask to open a folder: shown as a bucket or as a path, by view mode. */
@@ -264,6 +306,7 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putStringArrayList(STATE_LOCATION, ArrayList(location))
+        outState.putString(STATE_TAB, tab.name)
     }
 
     // ---------------------------------------------------------------- permission
@@ -327,7 +370,9 @@ class MainActivity : AppCompatActivity() {
     private fun updateToolbar() {
         val bar = supportActionBar ?: return
         val selecting = selected.isNotEmpty()
-        back.isEnabled = selecting || screenCanGoBack
+        back.isEnabled = selecting || screenCanGoBack || query.isNotBlank() ||
+            tab != com.lumo.player.ui.BottomTabs.Tab.HOME
+        searchBox.visibility = if (selecting) View.GONE else View.VISIBLE
         if (selecting) {
             val picked = selectedVideos()
             bar.title = getString(R.string.selected_count, picked.size, shownVideos.size)
@@ -337,7 +382,11 @@ class MainActivity : AppCompatActivity() {
             bar.setHomeActionContentDescription(R.string.clear_selection)
         } else {
             bar.title = screenTitle
-            bar.subtitle = null
+            bar.subtitle = if (screenCanGoBack || videos.isEmpty()) null else getString(
+                R.string.library_summary,
+                resources.getQuantityString(R.plurals.video_count, videos.size, videos.size),
+                Formatter.formatShortFileSize(this, videos.sumOf { it.sizeBytes }),
+            )
             bar.setDisplayHomeAsUpEnabled(screenCanGoBack)
             bar.setHomeAsUpIndicator(null)
             bar.setHomeActionContentDescription(0)
@@ -444,6 +493,7 @@ class MainActivity : AppCompatActivity() {
         layoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int): Int = when (adapter.entryAt(position)) {
                 is Entry.Group -> videoColumns // one of folderColumns per row
+                is Entry.Recent -> span // the whole row
                 else -> folderColumns // one of videoColumns per row
             }
         }
@@ -483,8 +533,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         val here = location.lastOrNull()
+        if (here == null && tab == com.lumo.player.ui.BottomTabs.Tab.VIDEOS) {
+            return Screen(getString(R.string.tab_videos), items(sort(videos, s)), canGoBack = false)
+        }
         if (here == null) {
-            return Screen(appName, specialGroups() + rootEntries(s), canGoBack = false)
+            return Screen(appName, continueWatching() + specialGroups() + rootEntries(s), canGoBack = false)
         }
         val title = titleFor(here)
         val entries: List<Entry> = when {
@@ -527,6 +580,14 @@ class MainActivity : AppCompatActivity() {
         VideoRepository.groupIntoFolders(videos).map {
             Entry.Group("b:${it.id}", it.name, it.path, it.videos, Entry.KIND_FOLDER)
         }
+
+    /** Videos stopped part way, most recently played first, as one scrolling row. */
+    private fun continueWatching(): List<Entry> {
+        val started = videos.filter { (extras.positions[extras.key(it)] ?: 0L) > 0L }
+            .sortedByDescending { extras.lastPlayed[extras.key(it)] ?: 0L }
+            .take(12)
+        return if (started.isEmpty()) emptyList() else listOf(Entry.Recent(started))
+    }
 
     /** Favourites and playlists, shown at the top of the first screen. */
     private fun specialGroups(): List<Entry> {
@@ -592,35 +653,6 @@ class MainActivity : AppCompatActivity() {
             return true
         }
         menuInflater.inflate(R.menu.main, menu)
-        val searchItem = menu.findItem(R.id.action_search)
-        val searchView = searchItem.actionView as SearchView
-        searchView.queryHint = getString(R.string.search_hint)
-        if (query.isNotBlank()) {
-            // The menu was rebuilt (for example after selecting): keep the search open.
-            searchItem.expandActionView()
-            searchView.setQuery(query, false)
-        }
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(text: String?): Boolean {
-                searchView.clearFocus()
-                return true
-            }
-
-            override fun onQueryTextChange(text: String?): Boolean {
-                query = text.orEmpty()
-                render()
-                return true
-            }
-        })
-        searchItem.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
-            override fun onMenuItemActionExpand(item: MenuItem): Boolean = true
-
-            override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
-                query = ""
-                render()
-                return true
-            }
-        })
         return true
     }
 
@@ -632,8 +664,6 @@ class MainActivity : AppCompatActivity() {
             R.id.action_selection_info -> showSelectionInfo()
             R.id.action_selection_share -> shareSelection()
             R.id.action_selection_delete -> confirmDelete(selectedVideos())
-            R.id.action_dashboard -> startActivity(Intent(this, DashboardActivity::class.java))
-            R.id.action_download -> startActivity(Intent(this, com.lumo.player.download.DownloadActivity::class.java))
             R.id.action_view_settings -> ViewSettingsDialog.show(this) { newSettings ->
                 val needsReload = settings?.let {
                     it.showHidden != newSettings.showHidden ||
@@ -1046,6 +1076,8 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_OPEN_BUCKET = "com.lumo.player.OPEN_BUCKET"
         const val EXTRA_OPEN_PATH = "com.lumo.player.OPEN_PATH"
+        const val EXTRA_TAB = "com.lumo.player.TAB"
         private const val STATE_LOCATION = "location"
+        private const val STATE_TAB = "tab"
     }
 }

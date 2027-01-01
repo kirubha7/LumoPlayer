@@ -9,4 +9,8 @@
     <color name="linux_accent">#78AEED</color>
     <color name="linux_background">#242424</color>
     <color name="linux_surface">#303030</color>
+    <color name="brand">#B69DFF</color>
+    <color name="tabs_background">#2B2930</color>
+    <color name="tabs_icon">#CAC4D0</color>
+    <color name="storage_other">#6E6878</color>
 </resources>

@@ -18,6 +18,9 @@ sealed class Entry {
 
     data class Item(val video: Video) : Entry()
 
+    /** The "Continue watching" row at the top of Home. */
+    data class Recent(val videos: List<Video>) : Entry()
+
     companion object {
         const val KIND_FOLDER = 0
         const val KIND_FAVOURITES = 1

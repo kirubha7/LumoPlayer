@@ -319,4 +319,20 @@
     <string name="parts_map_size">%1$s of %2$s</string>
     <string name="parts_dash">—</string>
     <string name="download_percent">%1$d%%</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_videos">Videos</string>
+    <string name="tab_downloads">Downloads</string>
+    <string name="tab_storage">Storage</string>
+    <string name="continue_watching">Continue watching</string>
+    <string name="library_summary">%1$s • %2$s</string>
+    <string name="storage_phone_share">of phone storage is videos</string>
+    <string name="storage_of_total">%1$s / %2$s</string>
+    <string name="storage_videos">Videos %1$s</string>
+    <string name="storage_other">Other %1$s</string>
+    <string name="storage_free">Free %1$s</string>
+    <string name="storage_where">Where your space goes</string>
+    <string name="storage_tap_hint">Tap a folder to open</string>
+    <string name="stat_new_week">new this week</string>
+    <string name="storage_type_item">%1$s %2$s</string>
+    <string name="storage_summary">%1$s • %2$d folders</string>
 </resources>

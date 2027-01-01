@@ -7,6 +7,7 @@ import android.text.format.Formatter
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.LinearLayout
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.ProgressBar
@@ -89,6 +90,7 @@ class LibraryAdapter(
         return when (entries[position]) {
             is Entry.Group -> if (grid) TYPE_GROUP_GRID else TYPE_GROUP_LIST
             is Entry.Item -> if (grid) TYPE_VIDEO_GRID else TYPE_VIDEO_LIST
+            is Entry.Recent -> TYPE_RECENT
         }
     }
 
@@ -98,6 +100,7 @@ class LibraryAdapter(
             TYPE_GROUP_LIST -> GroupHolder(inflater.inflate(R.layout.item_folder, parent, false))
             TYPE_GROUP_GRID -> GroupHolder(inflater.inflate(R.layout.item_folder_grid, parent, false))
             TYPE_VIDEO_GRID -> VideoHolder(inflater.inflate(R.layout.item_video_grid, parent, false))
+            TYPE_RECENT -> RecentHolder(inflater.inflate(R.layout.item_recent_row, parent, false))
             else -> VideoHolder(inflater.inflate(R.layout.item_video, parent, false))
         }
     }
@@ -106,7 +109,39 @@ class LibraryAdapter(
         when (val entry = entries[position]) {
             is Entry.Group -> bindGroup(holder as GroupHolder, entry)
             is Entry.Item -> bindVideo(holder as VideoHolder, entry.video)
+            is Entry.Recent -> bindRecent(holder as RecentHolder, entry.videos)
         }
+    }
+
+    /** Thumbnails with a red line for how far you got, and the time left. */
+    private fun bindRecent(holder: RecentHolder, videos: List<Video>) {
+        val row = holder.items
+        val inflater = LayoutInflater.from(row.context)
+        row.removeAllViews()
+        for (video in videos) {
+            val item = inflater.inflate(R.layout.item_recent, row, false)
+            item.findViewById<View>(R.id.recentThumbFrame).clipToOutline = true
+            ThumbnailLoader.load(scope, item.findViewById(R.id.recentThumb), video)
+            item.findViewById<TextView>(R.id.recentTitle).text = Library.titleWithoutExtension(video)
+            val position = extras.positions[extras.key(video)] ?: 0L
+            item.findViewById<android.widget.ProgressBar>(R.id.recentProgress).progress =
+                if (video.durationMs > 0) (position * 1000L / video.durationMs).toInt().coerceIn(0, 1000) else 0
+            item.findViewById<TextView>(R.id.recentLeft).apply {
+                val left = video.durationMs - position
+                visibility = if (video.durationMs > 0 && left > 0) View.VISIBLE else View.GONE
+                text = com.lumo.player.util.formatDuration(left)
+            }
+            item.setOnClickListener { onVideoClick(video) }
+            item.setOnLongClickListener {
+                onVideoMore(video)
+                true
+            }
+            row.addView(item)
+        }
+    }
+
+    class RecentHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val items: LinearLayout = view.findViewById(R.id.recentItems)
     }
 
     private fun bindGroup(holder: GroupHolder, group: Entry.Group) {
@@ -379,6 +414,7 @@ class LibraryAdapter(
         private const val TYPE_GROUP_GRID = 1
         private const val TYPE_VIDEO_LIST = 2
         private const val TYPE_VIDEO_GRID = 3
+        private const val TYPE_RECENT = 4
         private const val GB = 1_000_000_000L
         private const val PAYLOAD_SELECTION = "selection"
 

@@ -12,8 +12,8 @@ android {
         applicationId = "com.lumo.player"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.7.0"
+        versionCode = 11
+        versionName = "1.8.0"
     }
 
     // One APK per processor type keeps downloads small (yt-dlp bundles Python for each),

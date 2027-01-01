@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared header: logo gradient, white toolbar, and (on the library) a search box. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/header"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_header"
+    android:elevation="4dp"
+    android:orientation="vertical"
+    android:paddingBottom="10dp">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="@android:color/transparent"
+        android:theme="@style/ThemeOverlay.Material3.Dark.ActionBar"
+        app:popupTheme="@style/ThemeOverlay.Material3"
+        app:subtitleTextAppearance="@style/TextAppearance.Pettagam.HeaderSubtitle"
+        app:subtitleTextColor="#D9FFFFFF"
+        app:titleTextAppearance="@style/TextAppearance.Pettagam.HeaderTitle"
+        app:titleTextColor="#FFFFFF" />
+
+    <EditText
+        android:id="@+id/headerSearch"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="2dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="6dp"
+        android:autofillHints=""
+        android:background="@drawable/bg_header_search"
+        android:drawableStart="@drawable/ic_search"
+        android:drawablePadding="8dp"
+        android:drawableTint="#D9FFFFFF"
+        android:hint="@string/search_hint"
+        android:imeOptions="actionSearch"
+        android:inputType="text"
+        android:maxLines="1"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#B3FFFFFF"
+        android:textSize="14sp"
+        android:visibility="gone" />
+</LinearLayout>
