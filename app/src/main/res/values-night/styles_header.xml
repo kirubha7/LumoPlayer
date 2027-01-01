@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark mode: light text on a dark surface. -->
+    <style name="ThemeOverlay.Pettagam.Popup" parent="ThemeOverlay.Material3.Dark">
+        <item name="android:textColorPrimary">#ECE6F0</item>
+        <item name="android:textColorSecondary">#CAC4D0</item>
+        <item name="colorSurface">#2B2930</item>
+        <item name="colorOnSurface">#ECE6F0</item>
+    </style>
+</resources>

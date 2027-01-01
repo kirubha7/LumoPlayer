@@ -601,7 +601,6 @@ class DownloadActivity : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.action_update_engine -> updateEngine()
-            R.id.action_parts -> showPartsPicker()
             R.id.action_open_folder -> {
                 startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 finish()
@@ -609,22 +608,6 @@ class DownloadActivity : AppCompatActivity() {
             else -> return super.onOptionsItemSelected(item)
         }
         return true
-    }
-
-    private fun showPartsPicker() {
-        val choices = DownloadEngine.PART_CHOICES
-        val labels = choices.map {
-            if (it <= 1) getString(R.string.download_parts_off) else getString(R.string.download_parts_value, it)
-        }.toTypedArray()
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.download_parts)
-            .setSingleChoiceItems(labels, choices.indexOf(DownloadEngine.parts(this)).coerceAtLeast(0)) { dialog, which ->
-                DownloadEngine.setParts(this, choices[which])
-                dialog.dismiss()
-                toast(getString(R.string.download_parts_note))
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
     }
 
     private fun updateEngine() {

@@ -8,4 +8,12 @@
     <style name="TextAppearance.Pettagam.HeaderSubtitle" parent="TextAppearance.Material3.BodySmall">
         <item name="android:textColor">#D9FFFFFF</item>
     </style>
+
+    <!-- The header's ⋮ menu: dark text on a light surface (the toolbar itself uses white text). -->
+    <style name="ThemeOverlay.Pettagam.Popup" parent="ThemeOverlay.Material3.Light">
+        <item name="android:textColorPrimary">#1D1B20</item>
+        <item name="android:textColorSecondary">#4A4650</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#1D1B20</item>
+    </style>
 </resources>

@@ -65,6 +65,8 @@ data class QualityChoice(
     val approxBytes: Long,
     /** Size of every format the site listed, by format id, to know exact sizes once yt-dlp picks. */
     val formatSizes: Map<String, Long> = emptyMap(),
+    /** The formats yt-dlp said it will download for this quality, such as "401+140" (empty if unknown). */
+    val pickedIds: String = "",
 ) {
     enum class Kind { VIDEO, AUDIO_M4A, AUDIO_MP3 }
 
@@ -99,9 +101,8 @@ data class QualityChoice(
 object DownloadEngine {
 
     private const val PREFS = "downloader"
+    private const val MB = 1_000_000L
     private const val KEY_LAST_UPDATE = "last_update"
-    private const val KEY_PARTS = "parts"
-    val PART_CHOICES = intArrayOf(1, 4, 8, 16)
     private const val UPDATE_EVERY_MS = 24L * 60 * 60 * 1000
     private const val RECENT_UPDATE_MS = 60L * 60 * 1000
 
@@ -182,25 +183,30 @@ object DownloadEngine {
         }
     }
 
-    /** Connections per download, like Internet Download Manager: 1 = off. */
-    fun parts(context: Context): Int =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_PARTS, 8)
-
-    fun setParts(context: Context, parts: Int) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_PARTS, parts).apply()
+    /**
+     * How many parts a file is split into, by its size: under 25 MB it isn't split, up to 200 MB it
+     * is split into 4, and bigger files into 8.
+     */
+    fun partsFor(bytes: Long): Int = when {
+        bytes <= 0L -> 4 // size unknown
+        bytes < 25L * MB -> 1
+        bytes <= 200L * MB -> 4
+        else -> 8
     }
 
     /**
-     * Multi-part download options. Plain files are split into [parts] ranges fetched at the same
-     * time by aria2c and joined back into one file; streamed formats (HLS) fetch [parts] pieces at once.
+     * Multi-part options for a file of [bytes] split into [parts]. aria2c's minimum split size is set
+     * to one part's size (rounded down), so it makes exactly [parts] ranges and never splits them
+     * again when a connection finishes early. Streamed formats (HLS) fetch [parts] pieces at once.
      */
-    fun multipartOptions(parts: Int): List<String> {
+    fun multipartOptions(parts: Int, bytes: Long): List<String> {
         if (parts <= 1) return emptyList()
+        val splitMiB = if (bytes > 0L) (bytes / parts / (1024L * 1024L)).coerceIn(1L, 1024L) else 1L
         return listOf(
             "--downloader", "libaria2c.so",
-            // --auto-save-interval=1 keeps aria2c's progress file fresh, which the parts view reads.
-            // -x/-s come after yt-dlp's own -x16 -s16, so aria2c uses these.
-            "--downloader-args", "aria2c:-x $parts -s $parts -k 1M --min-split-size=1M --auto-save-interval=1",
+            // -x/-s/-k come after yt-dlp's own -x16 -s16, so aria2c uses these.
+            // --auto-save-interval=1 keeps aria2c's progress file fresh for the parts view.
+            "--downloader-args", "aria2c:-x $parts -s $parts -k ${splitMiB}M --auto-save-interval=1",
             "--downloader", "m3u8:native",
             "--concurrent-fragments", parts.toString(),
         )
@@ -444,7 +450,12 @@ object DownloadEngine {
             val bytes = if (f.fileSize > 0) f.fileSize else f.fileSizeApproximate
             if (bytes > 0) id to bytes else null
         }.toMap()
-        return out.map { it.copy(formatSizes = sizes) }
+        fun keyFor(c: QualityChoice) = when (c.kind) {
+            QualityChoice.Kind.VIDEO -> "v${c.height}"
+            QualityChoice.Kind.AUDIO_M4A -> "m4a"
+            QualityChoice.Kind.AUDIO_MP3 -> "mp3"
+        }
+        return out.map { it.copy(formatSizes = sizes, pickedIds = picks[keyFor(it)].orEmpty()) }
     }
 
     class Labels(val best: String, val audioM4a: String, val audioMp3: String)

@@ -132,7 +132,11 @@ class DownloadService : Service() {
 
     /** One yt-dlp run. Reports exact bytes, speed and stage as it goes. */
     private fun download(task: DownloadTask, extraArgs: List<String>, workDir: File) {
-        val parts = DownloadEngine.parts(this)
+        // Split by the size of the biggest file to fetch (usually the video; the audio is small).
+        val choice = task.choice
+        val fileSizes = choice.pickedIds.split('+').mapNotNull { choice.formatSizes[it] }
+        val biggest = fileSizes.maxOrNull() ?: choice.approxBytes
+        val parts = DownloadEngine.partsFor(biggest)
         workDir.deleteRecursively()
         workDir.mkdirs()
         val request = YoutubeDLRequest(task.url).apply {
@@ -145,7 +149,7 @@ class DownloadService : Service() {
                 "%(progress.eta)s|%(info.vcodec)s|%(info.format_id)s")
             DownloadEngine.addOptions(this, task.choice.options())
             DownloadEngine.addOptions(this, extraArgs)
-            DownloadEngine.addOptions(this, DownloadEngine.multipartOptions(parts))
+            DownloadEngine.addOptions(this, DownloadEngine.multipartOptions(parts, biggest))
             // Short, safe file names: title (trimmed) plus the site's video id.
             addOption("-o", File(workDir, "%(title).80B [%(id)s].%(ext)s").absolutePath)
         }

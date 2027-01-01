@@ -167,13 +167,9 @@ class PartsDialog(private val context: Context, val taskId: String, onCancel: ()
         }
 
         // Why the parts add up to less than the total: they split one file; the other comes after.
-        // And why there can be more parts than connections: aria2c splits slow ranges in two.
         val planned = task.plannedFiles
         note.visibility = View.GONE
         val notes = ArrayList<String>()
-        if (running && !afterDownload && active in 1 until lastParts.size) {
-            notes += context.getString(R.string.parts_note_resplit, active)
-        }
         if (running && !afterDownload && planned.size == 2) {
             notes += if (task.fileIndex == 0) {
                 context.getString(R.string.parts_note_audio_next, size(planned[1]))

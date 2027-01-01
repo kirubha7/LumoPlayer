@@ -12,8 +12,8 @@ android {
         applicationId = "com.pettagam.player"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "2.0.1"
+        versionCode = 18
+        versionName = "2.0.2"
     }
 
     // One APK per processor type keeps downloads small (yt-dlp bundles Python for each),

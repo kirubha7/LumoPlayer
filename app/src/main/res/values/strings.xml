@@ -294,10 +294,6 @@
     <string name="playlist_reading">Reading the playlist…</string>
     <string name="playlist_queued">%1$d videos added to downloads</string>
     <string name="playlist_more">…and %1$d more</string>
-    <string name="download_parts">Parts per download</string>
-    <string name="download_parts_off">Off (one connection)</string>
-    <string name="download_parts_value">%1$d parts at once</string>
-    <string name="download_parts_note">Big files are split into parts that download at the same time and are joined into one file, like Internet Download Manager. More parts is usually faster, but some sites slow down or block too many connections.</string>
     <string name="download_parts_label">%1$d parts</string>
     <string name="download_parts_details">Parts details</string>
     <string name="download_size_of">%1$s of %2$s</string>
@@ -350,5 +346,4 @@
     <string name="parts_note_audio_next">These parts split the video file only. The audio file (%1$s) downloads after it, then both are joined into one MP4.</string>
     <string name="parts_note_audio">Video file (%1$s) is done. These parts split the audio file; both are joined next.</string>
     <string name="parts_subtitle_active">%1$s • %2$d parts, %3$d downloading now</string>
-    <string name="parts_note_resplit">Only %1$d connections download at once. When one finishes early, it takes half of a slower part, so the number of parts grows. That\'s normal and makes the download faster.</string>
 </resources>

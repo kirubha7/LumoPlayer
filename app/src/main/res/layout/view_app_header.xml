@@ -21,7 +21,7 @@
             android:layout_height="?attr/actionBarSize"
             android:background="@android:color/transparent"
             android:theme="@style/ThemeOverlay.Material3.Dark.ActionBar"
-            app:popupTheme="@style/ThemeOverlay.Material3"
+            app:popupTheme="@style/ThemeOverlay.Pettagam.Popup"
             app:subtitleTextAppearance="@style/TextAppearance.Pettagam.HeaderSubtitle"
             app:subtitleTextColor="#D9FFFFFF"
             app:titleTextAppearance="@style/TextAppearance.Pettagam.HeaderTitle"
