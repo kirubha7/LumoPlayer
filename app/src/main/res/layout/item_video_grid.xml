@@ -65,7 +65,7 @@
             android:visibility="gone" />
     </FrameLayout>
 
-    <com.lumo.player.ui.FileTypeIcon
+    <com.pettagam.player.ui.FileTypeIcon
         android:id="@+id/fileIcon"
         android:layout_width="56dp"
         android:layout_height="70dp"
@@ -92,7 +92,7 @@
                 android:maxLines="2"
                                 android:textColor="?android:attr/textColorPrimary"
                 android:textSize="13sp" />
-            <com.lumo.player.ui.FlowLayout
+            <com.pettagam.player.ui.FlowLayout
                 android:id="@+id/chips"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

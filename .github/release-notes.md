@@ -7,6 +7,8 @@ Pettagam (பெட்டகம்), a free video player and downloader for Andr
 
 These builds are signed for testing, not for the Play Store, so Android may warn before installing.
 
+**New app ID in 2.0.0:** the app is now `com.pettagam.player` (it was `com.lumo.player`). It installs as a new app next to any older version, starting fresh; uninstall the old one afterwards.
+
 **What's in it**
 - Library with Home, Downloads and Storage tabs, a header in the logo colours, and search in the header row
 - Folder cards showing the app each folder came from (Instagram, WhatsApp, Telegram…), NEW badges, video count and size
@@ -15,6 +17,6 @@ These builds are signed for testing, not for the Play Store, so Android may warn
 - Storage: share of phone storage, a donut of space per folder, top folders by size or count, largest videos
 - Downloader: qualities with exact sizes, playlists, multi-part downloading with a live parts view that follows the real connections, and status through joining and completion
 
-**Website**: https://kirubha7.github.io/LumoPlayer/ · [Privacy policy](https://kirubha7.github.io/LumoPlayer/privacy.html) · [Terms](https://kirubha7.github.io/LumoPlayer/terms.html)
+**Website**: https://kirubha7.github.io/Pettagam/ · [Privacy policy](https://kirubha7.github.io/Pettagam/privacy.html) · [Terms](https://kirubha7.github.io/Pettagam/terms.html)
 
 Only download videos you own or have permission to save.

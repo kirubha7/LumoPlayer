@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Floating white pill with the four main tabs. -->
-<com.lumo.player.ui.BottomTabs xmlns:android="http://schemas.android.com/apk/res/android"
+<com.pettagam.player.ui.BottomTabs xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/bottomTabs"
     android:layout_width="match_parent"
     android:layout_height="60dp"

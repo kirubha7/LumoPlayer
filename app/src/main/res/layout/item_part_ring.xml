@@ -6,7 +6,7 @@
     android:orientation="vertical"
     android:paddingBottom="10dp">
 
-    <com.lumo.player.download.PartRing
+    <com.pettagam.player.download.PartRing
         android:id="@+id/ring"
         android:layout_width="40dp"
         android:layout_height="40dp" />

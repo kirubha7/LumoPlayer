@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "LumoPlayer"
+rootProject.name = "Pettagam"
 include(":app")

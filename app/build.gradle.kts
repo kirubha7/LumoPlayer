@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "com.lumo.player"
+    namespace = "com.pettagam.player"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.lumo.player"
+        applicationId = "com.pettagam.player"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.9.1"
+        versionCode = 16
+        versionName = "2.0.0"
     }
 
     // One APK per processor type keeps downloads small (yt-dlp bundles Python for each),

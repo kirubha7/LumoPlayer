@@ -226,14 +226,14 @@
 
     <!-- Animated level bars, on the side opposite the finger: brightness (swiped on the left) shows
          on the right, volume (swiped on the right) shows on the left. -->
-    <com.lumo.player.ui.LevelIndicator
+    <com.pettagam.player.ui.LevelIndicator
         android:id="@+id/brightnessLevel"
         android:layout_width="56dp"
         android:layout_height="200dp"
         android:layout_gravity="end|center_vertical"
         android:layout_marginEnd="40dp" />
 
-    <com.lumo.player.ui.LevelIndicator
+    <com.pettagam.player.ui.LevelIndicator
         android:id="@+id/volumeLevel"
         android:layout_width="56dp"
         android:layout_height="200dp"

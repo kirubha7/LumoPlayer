@@ -11,7 +11,7 @@ A local video player for Android in the style of MX Player: a folder-based libra
 gesture-driven player that falls back to software (FFmpeg) decoding when the phone's hardware
 can't play a file.
 
-The app was first called Lumo Player; its package id (`com.lumo.player`) is unchanged so existing
+The app was first called Lumo Player; its package id (`com.pettagam.player`) is unchanged so existing
 installs update in place. Logo and icon sources are in `branding/`.
 
 ## What it does
@@ -131,7 +131,7 @@ version it was built against. Upgrade them together.
 ## Where things are
 
 ```
-app/src/main/java/com/lumo/player/
+app/src/main/java/com/pettagam/player/
   MainActivity.kt            library screen (folders, videos, search, sort, delete)
   player/PlayerActivity.kt   player screen (playback, gestures, menus, picture-in-picture)
   data/VideoRepository.kt    reads the video list from Android's MediaStore
@@ -169,7 +169,7 @@ app/src/main/res/layout/activity_player.xml   the player's on-screen controls
 
 ## Website
 
-https://kirubha7.github.io/LumoPlayer/ · [Privacy policy](https://kirubha7.github.io/LumoPlayer/privacy.html) · [Terms](https://kirubha7.github.io/LumoPlayer/terms.html)
+https://kirubha7.github.io/Pettagam/ · [Privacy policy](https://kirubha7.github.io/Pettagam/privacy.html) · [Terms](https://kirubha7.github.io/Pettagam/terms.html)
 
 ## Licence
 
@@ -184,5 +184,5 @@ Material Design icons (Apache 2.0).
 
 ## Download
 
-Get the latest APK from the [Releases](https://github.com/kirubha7/LumoPlayer/releases) page.
+Get the latest APK from the [Releases](https://github.com/kirubha7/Pettagam/releases) page.
 It is a debug-signed build: Android will ask you to allow installing from unknown sources.

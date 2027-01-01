@@ -59,7 +59,7 @@
             android:textColor="?android:attr/textColorPrimary"
             android:textSize="16sp" />
 
-        <com.lumo.player.ui.FlowLayout
+        <com.pettagam.player.ui.FlowLayout
             android:id="@+id/folderChips"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

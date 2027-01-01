@@ -53,7 +53,7 @@
                 android:max="1000"
                 android:progressTint="?attr/colorPrimary" />
 
-            <com.lumo.player.download.PartsBar
+            <com.pettagam.player.download.PartsBar
                 android:id="@+id/dlPartsBar"
                 android:layout_width="match_parent"
                 android:layout_height="6dp"
