@@ -47,7 +47,7 @@ installs update in place. Logo and icon sources are in `branding/`.
 - Shows up in "Open with" for video files in other apps
 
 **Downloader**
-- Download button in the top bar, or **Share → Download with Lumo Player** from another app
+- Download button in the top bar, or **Share → Download with Pettagam** from another app
 - Paste a link from YouTube, Instagram, Facebook, X (Twitter) and the many other sites
   [yt-dlp](https://github.com/yt-dlp/yt-dlp) supports
 - Preview with title, thumbnail and length; choose best quality, 4K–144p, original-quality audio
@@ -151,7 +151,7 @@ Fonts bundled for the themes are under the SIL Open Font License (see `licenses/
 Inter and Cantarell.
 
 
-Lumo Player is free software under the GNU General Public License v3.0 (see `LICENSE`),
+Pettagam is free software under the GNU General Public License v3.0 (see `LICENSE`),
 because it bundles the GPL-3.0 FFmpeg decoders from
 [nextlib](https://github.com/anilbeesetti/nextlib). Media3 is Apache 2.0, and the icons are
 Material Design icons (Apache 2.0).
