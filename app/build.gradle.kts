@@ -12,8 +12,8 @@ android {
         applicationId = "com.lumo.player"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.3.1"
+        versionCode = 7
+        versionName = "1.4.0"
     }
 
     // One APK per processor type keeps downloads small (yt-dlp bundles Python for each),
@@ -71,4 +71,6 @@ dependencies {
     // Video downloader: yt-dlp with its own Python and FFmpeg (for joining video and audio).
     implementation("io.github.junkfood02.youtubedl-android:library:0.17.3")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.17.3")
+    // aria2c: splits big files into several parts downloaded at the same time.
+    implementation("io.github.junkfood02.youtubedl-android:aria2c:0.17.3")
 }

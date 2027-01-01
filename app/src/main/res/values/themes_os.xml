@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Windows 11, macOS and Linux (GNOME) looks, picked in the Theme menu. -->
+<resources>
+    <style name="TextAppearance.Lumo.Windows.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">@font/opensans</item>
+        <item name="android:fontFamily">@font/opensans</item>
+    </style>
+    <style name="TextAppearance.Lumo.Windows.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">@font/opensans</item>
+        <item name="android:fontFamily">@font/opensans</item>
+    </style>
+    <style name="TextAppearance.Lumo.Windows.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
+        <item name="fontFamily">@font/opensans</item>
+        <item name="android:fontFamily">@font/opensans</item>
+    </style>
+    <style name="TextAppearance.Lumo.Windows.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="fontFamily">@font/opensans</item>
+        <item name="android:fontFamily">@font/opensans</item>
+    </style>
+    <style name="TextAppearance.Lumo.Windows.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="fontFamily">@font/opensans</item>
+        <item name="android:fontFamily">@font/opensans</item>
+    </style>
+    <style name="TextAppearance.Lumo.Windows.BodySmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="fontFamily">@font/opensans</item>
+        <item name="android:fontFamily">@font/opensans</item>
+    </style>
+    <style name="TextAppearance.Lumo.Windows.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="fontFamily">@font/opensans</item>
+        <item name="android:fontFamily">@font/opensans</item>
+    </style>
+    <style name="TextAppearance.Lumo.Windows.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="fontFamily">@font/opensans</item>
+        <item name="android:fontFamily">@font/opensans</item>
+    </style>
+    <style name="TextAppearance.Lumo.Windows.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+        <item name="fontFamily">@font/opensans</item>
+        <item name="android:fontFamily">@font/opensans</item>
+    </style>
+    <style name="TextAppearance.Lumo.Windows.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="fontFamily">@font/opensans</item>
+        <item name="android:fontFamily">@font/opensans</item>
+    </style>
+    <style name="TextAppearance.Lumo.Windows.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="fontFamily">@font/opensans</item>
+        <item name="android:fontFamily">@font/opensans</item>
+    </style>
+    <style name="ShapeAppearance.Lumo.Windows.Small" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">4dp</item>
+    </style>
+    <style name="ShapeAppearance.Lumo.Windows.Medium" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+    <style name="ShapeAppearance.Lumo.Windows.Large" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <style name="Theme.Lumo.Windows" parent="Theme.Lumo">
+        <item name="colorPrimary">@color/windows_accent</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorSecondary">@color/windows_accent</item>
+        <item name="android:colorBackground">@color/windows_background</item>
+        <item name="android:windowBackground">@color/windows_background</item>
+        <item name="colorSurface">@color/windows_background</item>
+        <item name="colorSurfaceContainerHighest">@color/windows_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/windows_surface</item>
+        <item name="colorSurfaceContainer">@color/windows_surface</item>
+        <item name="colorSurfaceContainerLow">@color/windows_surface</item>
+        <item name="fontFamily">@font/opensans</item>
+        <item name="android:fontFamily">@font/opensans</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Lumo.Windows.Small</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Lumo.Windows.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Lumo.Windows.Large</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.Lumo.Windows.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.Lumo.Windows.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.Lumo.Windows.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Lumo.Windows.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Lumo.Windows.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.Lumo.Windows.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.Lumo.Windows.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.Lumo.Windows.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.Lumo.Windows.LabelSmall</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.Lumo.Windows.HeadlineSmall</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Lumo.Windows.HeadlineMedium</item>
+    </style>
+
+    <style name="TextAppearance.Lumo.Mac.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+    <style name="TextAppearance.Lumo.Mac.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+    <style name="TextAppearance.Lumo.Mac.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+    <style name="TextAppearance.Lumo.Mac.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+    <style name="TextAppearance.Lumo.Mac.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+    <style name="TextAppearance.Lumo.Mac.BodySmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+    <style name="TextAppearance.Lumo.Mac.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+    <style name="TextAppearance.Lumo.Mac.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+    <style name="TextAppearance.Lumo.Mac.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+    <style name="TextAppearance.Lumo.Mac.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+    <style name="TextAppearance.Lumo.Mac.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+    <style name="ShapeAppearance.Lumo.Mac.Small" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">6dp</item>
+    </style>
+    <style name="ShapeAppearance.Lumo.Mac.Medium" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">10dp</item>
+    </style>
+    <style name="ShapeAppearance.Lumo.Mac.Large" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="Theme.Lumo.Mac" parent="Theme.Lumo">
+        <item name="colorPrimary">@color/mac_accent</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorSecondary">@color/mac_accent</item>
+        <item name="android:colorBackground">@color/mac_background</item>
+        <item name="android:windowBackground">@color/mac_background</item>
+        <item name="colorSurface">@color/mac_background</item>
+        <item name="colorSurfaceContainerHighest">@color/mac_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/mac_surface</item>
+        <item name="colorSurfaceContainer">@color/mac_surface</item>
+        <item name="colorSurfaceContainerLow">@color/mac_surface</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Lumo.Mac.Small</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Lumo.Mac.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Lumo.Mac.Large</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.Lumo.Mac.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.Lumo.Mac.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.Lumo.Mac.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Lumo.Mac.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Lumo.Mac.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.Lumo.Mac.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.Lumo.Mac.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.Lumo.Mac.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.Lumo.Mac.LabelSmall</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.Lumo.Mac.HeadlineSmall</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Lumo.Mac.HeadlineMedium</item>
+    </style>
+
+    <style name="TextAppearance.Lumo.Linux.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">@font/cantarell</item>
+        <item name="android:fontFamily">@font/cantarell</item>
+    </style>
+    <style name="TextAppearance.Lumo.Linux.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">@font/cantarell</item>
+        <item name="android:fontFamily">@font/cantarell</item>
+    </style>
+    <style name="TextAppearance.Lumo.Linux.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
+        <item name="fontFamily">@font/cantarell</item>
+        <item name="android:fontFamily">@font/cantarell</item>
+    </style>
+    <style name="TextAppearance.Lumo.Linux.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="fontFamily">@font/cantarell</item>
+        <item name="android:fontFamily">@font/cantarell</item>
+    </style>
+    <style name="TextAppearance.Lumo.Linux.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="fontFamily">@font/cantarell</item>
+        <item name="android:fontFamily">@font/cantarell</item>
+    </style>
+    <style name="TextAppearance.Lumo.Linux.BodySmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="fontFamily">@font/cantarell</item>
+        <item name="android:fontFamily">@font/cantarell</item>
+    </style>
+    <style name="TextAppearance.Lumo.Linux.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="fontFamily">@font/cantarell</item>
+        <item name="android:fontFamily">@font/cantarell</item>
+    </style>
+    <style name="TextAppearance.Lumo.Linux.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="fontFamily">@font/cantarell</item>
+        <item name="android:fontFamily">@font/cantarell</item>
+    </style>
+    <style name="TextAppearance.Lumo.Linux.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+        <item name="fontFamily">@font/cantarell</item>
+        <item name="android:fontFamily">@font/cantarell</item>
+    </style>
+    <style name="TextAppearance.Lumo.Linux.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="fontFamily">@font/cantarell</item>
+        <item name="android:fontFamily">@font/cantarell</item>
+    </style>
+    <style name="TextAppearance.Lumo.Linux.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="fontFamily">@font/cantarell</item>
+        <item name="android:fontFamily">@font/cantarell</item>
+    </style>
+    <style name="ShapeAppearance.Lumo.Linux.Small" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">6dp</item>
+    </style>
+    <style name="ShapeAppearance.Lumo.Linux.Medium" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+    <style name="ShapeAppearance.Lumo.Linux.Large" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="Theme.Lumo.Linux" parent="Theme.Lumo">
+        <item name="colorPrimary">@color/linux_accent</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorSecondary">@color/linux_accent</item>
+        <item name="android:colorBackground">@color/linux_background</item>
+        <item name="android:windowBackground">@color/linux_background</item>
+        <item name="colorSurface">@color/linux_background</item>
+        <item name="colorSurfaceContainerHighest">@color/linux_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/linux_surface</item>
+        <item name="colorSurfaceContainer">@color/linux_surface</item>
+        <item name="colorSurfaceContainerLow">@color/linux_surface</item>
+        <item name="fontFamily">@font/cantarell</item>
+        <item name="android:fontFamily">@font/cantarell</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Lumo.Linux.Small</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Lumo.Linux.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Lumo.Linux.Large</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.Lumo.Linux.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.Lumo.Linux.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.Lumo.Linux.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Lumo.Linux.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Lumo.Linux.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.Lumo.Linux.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.Lumo.Linux.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.Lumo.Linux.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.Lumo.Linux.LabelSmall</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.Lumo.Linux.HeadlineSmall</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Lumo.Linux.HeadlineMedium</item>
+    </style>
+
+</resources>

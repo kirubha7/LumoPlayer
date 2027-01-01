@@ -50,7 +50,7 @@ object Prefs {
     const val FIELD_PATH = 1 shl 6
     const val FIELD_SIZE = 1 shl 7
     const val FIELD_DATE = 1 shl 8
-    const val DEFAULT_FIELDS = FIELD_THUMBNAIL or FIELD_LENGTH or FIELD_SIZE or FIELD_DATE
+    const val DEFAULT_FIELDS = FIELD_THUMBNAIL or FIELD_LENGTH or FIELD_EXTENSION or FIELD_SIZE or FIELD_DATE
 
     private const val SETTINGS = "settings"
     private const val POSITIONS = "positions"

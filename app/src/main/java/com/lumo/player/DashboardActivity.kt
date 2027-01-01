@@ -31,6 +31,7 @@ import com.lumo.player.data.Video
 import com.lumo.player.data.VideoExtras
 import com.lumo.player.data.VideoRepository
 import com.lumo.player.player.PlayerActivity
+import com.lumo.player.ui.FileTypeIcon
 import com.lumo.player.ui.FlowLayout
 import com.lumo.player.ui.ThumbnailLoader
 import com.lumo.player.util.formatDuration
@@ -73,6 +74,7 @@ class DashboardActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.lumo.player.ui.AppTheme.apply(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_dashboard)
@@ -292,9 +294,14 @@ class DashboardActivity : AppCompatActivity() {
         byType.take(6).forEachIndexed { i, (ext, count, bytes) ->
             val detail = resources.getQuantityString(R.plurals.video_count, count, count) + "  •  " +
                 getString(R.string.percent_of_total, (bytes * 100.0 / totalBytes.coerceAtLeast(1L)).roundToInt())
-            rows.addView(
-                barRow(rows, ext, Formatter.formatShortFileSize(this, bytes), detail, bytes / max, seriesColors[i % seriesColors.size], true, i)
-            )
+            val row = barRow(rows, ext, Formatter.formatShortFileSize(this, bytes), detail, bytes / max, FileTypeIcon.colorFor(ext), true, i)
+            row.findViewById<View>(R.id.barDot).visibility = View.GONE
+            row.findViewById<FileTypeIcon>(R.id.barIcon).apply {
+                visibility = View.VISIBLE
+                look = com.lumo.player.ui.AppTheme.look(this@DashboardActivity)
+                extension = ext
+            }
+            rows.addView(row)
         }
     }
 

@@ -3,6 +3,7 @@ package com.lumo.player.download
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -38,6 +39,10 @@ data class DownloadTask(
     val error: String? = null,
     /** Where the finished file was saved (content:// address). */
     val savedUri: String? = null,
+    /** Sub-folder under Movies/LumoPlayer, used for playlists. */
+    val folder: String? = null,
+    /** How many connections the file is being fetched over (multi-part downloads). */
+    val connections: Int = 0,
 ) {
     enum class State { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
     enum class Stage { DOWNLOADING_VIDEO, DOWNLOADING_AUDIO, DOWNLOADING, JOINING, CONVERTING, SAVING }
@@ -81,6 +86,8 @@ object DownloadEngine {
 
     private const val PREFS = "downloader"
     private const val KEY_LAST_UPDATE = "last_update"
+    private const val KEY_PARTS = "parts"
+    val PART_CHOICES = intArrayOf(1, 4, 8, 16)
     private const val UPDATE_EVERY_MS = 24L * 60 * 60 * 1000
     private const val RECENT_UPDATE_MS = 60L * 60 * 1000
 
@@ -117,6 +124,7 @@ object DownloadEngine {
                         withContext(Dispatchers.IO) {
                             YoutubeDL.getInstance().init(context.applicationContext)
                             FFmpeg.getInstance().init(context.applicationContext)
+                            Aria2c.getInstance().init(context.applicationContext)
                         }
                         ready = true
                     } finally {
@@ -159,6 +167,92 @@ object DownloadEngine {
             _status.value = Status.Idle
         }
     }
+
+    /** Connections per download, like Internet Download Manager: 1 = off. */
+    fun parts(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_PARTS, 8)
+
+    fun setParts(context: Context, parts: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_PARTS, parts).apply()
+    }
+
+    /**
+     * Multi-part download options. Plain files are split into [parts] ranges fetched at the same
+     * time by aria2c and joined back into one file; streamed formats (HLS) fetch [parts] pieces at once.
+     */
+    fun multipartOptions(parts: Int): List<String> {
+        if (parts <= 1) return emptyList()
+        return listOf(
+            "--downloader", "libaria2c.so",
+            "--downloader-args", "aria2c:-x $parts -s $parts -k 1M --min-split-size=1M",
+            "--downloader", "m3u8:native",
+            "--concurrent-fragments", parts.toString(),
+        )
+    }
+
+    // ---------------------------------------------------------------- playlists
+
+    class PlaylistEntry(val url: String, val title: String, val durationSec: Long, val thumbnail: String?)
+    class Playlist(val title: String, val uploader: String?, val entries: List<PlaylistEntry>)
+
+    /** True for links that point at a playlist (a YouTube "list=" link or a playlist page). */
+    fun looksLikePlaylist(url: String): Boolean =
+        url.contains("list=") || url.contains("/playlist") || url.contains("/sets/")
+
+    /** Lists the videos in a playlist without downloading them. */
+    suspend fun fetchPlaylist(context: Context, url: String, extra: List<String> = emptyList()): Playlist {
+        ensureReady(context)
+        return withContext(Dispatchers.IO) {
+            val request = YoutubeDLRequest(url)
+            request.addOption("--yes-playlist")
+            request.addOption("--flat-playlist")
+            request.addOption("-J")
+            addOptions(request, extra)
+            val json = org.json.JSONObject(YoutubeDL.getInstance().execute(request).out)
+            val entries = ArrayList<PlaylistEntry>()
+            val array = json.optJSONArray("entries")
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    val e = array.optJSONObject(i) ?: continue
+                    val id = e.optString("id")
+                    val entryUrl = e.optString("webpage_url").ifEmpty { e.optString("url") }.let {
+                        when {
+                            it.startsWith("http") -> it
+                            e.optString("ie_key") == "Youtube" && id.isNotEmpty() -> "https://www.youtube.com/watch?v=$id"
+                            else -> it
+                        }
+                    }
+                    if (!entryUrl.startsWith("http")) continue
+                    val thumbs = e.optJSONArray("thumbnails")
+                    val thumb = e.optString("thumbnail").ifEmpty {
+                        if (thumbs != null && thumbs.length() > 0) thumbs.optJSONObject(thumbs.length() - 1)?.optString("url").orEmpty() else ""
+                    }
+                    entries += PlaylistEntry(
+                        url = entryUrl,
+                        title = e.optString("title").ifEmpty { id },
+                        durationSec = e.optDouble("duration", 0.0).toLong(),
+                        thumbnail = thumb.ifEmpty { null },
+                    )
+                }
+            }
+            Playlist(
+                title = json.optString("title").ifEmpty { "Playlist" },
+                uploader = json.optString("uploader").ifEmpty { json.optString("channel") }.ifEmpty { null },
+                entries = entries,
+            )
+        }
+    }
+
+    /** Quality choices for a whole playlist (sizes differ per video, so none are shown). */
+    fun playlistChoices(labels: Labels): List<QualityChoice> = listOf(
+        QualityChoice(labels.best, "MP4", 0, QualityChoice.Kind.VIDEO, 0L),
+        QualityChoice("1080p", "MP4", 1080, QualityChoice.Kind.VIDEO, 0L),
+        QualityChoice("720p", "MP4", 720, QualityChoice.Kind.VIDEO, 0L),
+        QualityChoice("480p", "MP4", 480, QualityChoice.Kind.VIDEO, 0L),
+        QualityChoice("360p", "MP4", 360, QualityChoice.Kind.VIDEO, 0L),
+        QualityChoice(labels.audioM4a, "M4A", 0, QualityChoice.Kind.AUDIO_M4A, 0L),
+        QualityChoice(labels.audioMp3, "MP3", 0, QualityChoice.Kind.AUDIO_MP3, 0L),
+    )
 
     fun engineVersion(context: Context): String? =
         if (ready) YoutubeDL.getInstance().versionName(context.applicationContext) else null
@@ -299,11 +393,20 @@ object DownloadEngine {
         thumbnail: String?,
         choice: QualityChoice,
         extraArgs: List<String>,
+        folder: String? = null,
     ) {
-        val task = DownloadTask(UUID.randomUUID().toString(), url, title, thumbnail, choice, extraArgs)
-        _tasks.update { listOf(task) + it }
+        enqueueAll(context, listOf(DownloadTask(UUID.randomUUID().toString(), url, title, thumbnail, choice, extraArgs, folder = folder)))
+    }
+
+    /** Queues several downloads at once (a playlist); they run one after another in this order. */
+    fun enqueueAll(context: Context, newTasks: List<DownloadTask>) {
+        if (newTasks.isEmpty()) return
+        _tasks.update { newTasks.reversed() + it } // newest on top; the queue runs oldest first
         ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
     }
+
+    fun newTask(url: String, title: String, thumbnail: String?, choice: QualityChoice, extraArgs: List<String>, folder: String?) =
+        DownloadTask(UUID.randomUUID().toString(), url, title, thumbnail, choice, extraArgs, folder = folder)
 
     fun retry(context: Context, id: String) {
         update(id) {

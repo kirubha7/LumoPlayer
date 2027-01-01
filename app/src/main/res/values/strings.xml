@@ -275,4 +275,28 @@
     <string name="download_stage_saving">Saving to your phone…</string>
     <string name="download_saved_size">Saved • %1$s • %2$s</string>
     <string name="download_engine_version">Downloader version: %1$s</string>
+
+    <!-- Themes -->
+    <string name="theme">Theme</string>
+    <string name="look_material">Android (Material)</string>
+    <string name="look_material_desc">The standard Android look</string>
+    <string name="look_windows">Windows 11</string>
+    <string name="look_windows_desc">Yellow folders, blue accent, Segoe-style font</string>
+    <string name="look_mac">macOS</string>
+    <string name="look_mac_desc">Blue folders, rounded corners, San Francisco-style font</string>
+    <string name="look_linux">Linux (GNOME)</string>
+    <string name="look_linux_desc">Adwaita folders and colours, Cantarell font</string>
+
+    <!-- Playlists and multi-part downloads -->
+    <string name="playlist_info">%1$d videos • %2$s</string>
+    <string name="playlist_info_short">%1$d videos</string>
+    <string name="playlist_download">Download %1$d videos</string>
+    <string name="playlist_reading">Reading the playlist…</string>
+    <string name="playlist_queued">%1$d videos added to downloads</string>
+    <string name="playlist_more">…and %1$d more</string>
+    <string name="download_parts">Parts per download</string>
+    <string name="download_parts_off">Off (one connection)</string>
+    <string name="download_parts_value">%1$d parts at once</string>
+    <string name="download_parts_note">Big files are split into parts that download at the same time and are joined into one file, like Internet Download Manager. More parts is usually faster, but some sites slow down or block too many connections.</string>
+    <string name="download_parts_label">%1$d parts</string>
 </resources>

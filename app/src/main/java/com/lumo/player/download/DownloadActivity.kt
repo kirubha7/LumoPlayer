@@ -70,6 +70,7 @@ class DownloadActivity : AppCompatActivity() {
     private var infoUrl: String? = null
     private var choices: List<QualityChoice> = emptyList()
     private var pendingChoice: QualityChoice? = null
+    private var pendingPlaylist: List<DownloadTask>? = null
 
     /** Android 13+: ask once for notifications so progress shows outside the app. */
     private val notificationPermission =
@@ -82,6 +83,7 @@ class DownloadActivity : AppCompatActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.lumo.player.ui.AppTheme.apply(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_download)
@@ -216,19 +218,42 @@ class DownloadActivity : AppCompatActivity() {
         hideKeyboard()
         fetchJob?.cancel()
         previewCard.visibility = View.GONE
+        findViewById<View>(R.id.playlistCard).visibility = View.GONE
         fetchError.visibility = View.GONE
         fetching.visibility = View.VISIBLE
         fetchButton.isEnabled = false
         fetchJob = lifecycleScope.launch {
+            var shown = false
+            var error: Exception? = null
+            val playlist = DownloadEngine.looksLikePlaylist(url)
+            // A pure playlist link has no single video to preview.
+            val playlistOnly = playlist && !url.contains("v=") && !url.contains("youtu.be/")
             try {
-                val result = DownloadEngine.fetchInfo(this@DownloadActivity, url)
-                info = result.info
-                infoUrl = url
-                fetchExtraArgs = result.extraArgs
-                showPreview(result.info)
+                if (!playlistOnly) {
+                    val result = DownloadEngine.fetchInfo(this@DownloadActivity, url)
+                    info = result.info
+                    infoUrl = url
+                    fetchExtraArgs = result.extraArgs
+                    showPreview(result.info)
+                    shown = true
+                }
             } catch (e: Exception) {
-                fetchError.text = getString(R.string.download_fetch_failed, shortError(e.message))
-                fetchError.visibility = View.VISIBLE
+                error = e
+            }
+            if (playlist) {
+                try {
+                    fetchingText.setText(R.string.playlist_reading)
+                    showPlaylist(DownloadEngine.fetchPlaylist(this@DownloadActivity, url, fetchExtraArgs))
+                    shown = true
+                } catch (e: Exception) {
+                    if (error == null) error = e
+                }
+            }
+            try {
+                if (!shown && error != null) {
+                    fetchError.text = getString(R.string.download_fetch_failed, shortError(error.message))
+                    fetchError.visibility = View.VISIBLE
+                }
             } finally {
                 fetching.visibility = View.GONE
                 fetchButton.isEnabled = true
@@ -283,6 +308,79 @@ class DownloadActivity : AppCompatActivity() {
         previewCard.visibility = View.VISIBLE
     }
 
+    // ---------------------------------------------------------------- playlists
+
+    private fun showPlaylist(playlist: DownloadEngine.Playlist) {
+        if (playlist.entries.isEmpty()) return
+        val card = findViewById<View>(R.id.playlistCard)
+        findViewById<TextView>(R.id.playlistTitle).text = playlist.title
+        val totalSec = playlist.entries.sumOf { it.durationSec }
+        findViewById<TextView>(R.id.playlistInfo).text = if (totalSec > 0) {
+            getString(R.string.playlist_info, playlist.entries.size, formatDuration(totalSec * 1000L))
+        } else {
+            getString(R.string.playlist_info_short, playlist.entries.size)
+        }
+
+        // One quality for every video in the playlist.
+        val choices = DownloadEngine.playlistChoices(
+            DownloadEngine.Labels(
+                getString(R.string.quality_best),
+                getString(R.string.quality_audio_m4a),
+                getString(R.string.quality_audio_mp3),
+            ),
+        )
+        val chips = findViewById<com.google.android.material.chip.ChipGroup>(R.id.playlistQuality)
+        chips.removeAllViews()
+        choices.forEachIndexed { index, choice ->
+            chips.addView(com.google.android.material.chip.Chip(this).apply {
+                id = View.generateViewId()
+                tag = index
+                text = if (choice.audioOnly) choice.container else choice.label
+                isCheckable = true
+                isChecked = choice.height == 1080
+            })
+        }
+
+        // Tick the videos to download (all by default).
+        val items = findViewById<LinearLayout>(R.id.playlistItems)
+        items.removeAllViews()
+        val boxes = ArrayList<android.widget.CheckBox>()
+        val button = findViewById<Button>(R.id.playlistDownload)
+        fun refreshButton() {
+            val count = boxes.count { it.isChecked }
+            button.text = getString(R.string.playlist_download, count)
+            button.isEnabled = count > 0
+        }
+        playlist.entries.forEachIndexed { i, entry ->
+            val length = if (entry.durationSec > 0) "  (" + formatDuration(entry.durationSec * 1000L) + ")" else ""
+            val box = android.widget.CheckBox(this).apply {
+                text = "${i + 1}. ${entry.title}$length"
+                isChecked = true
+                maxLines = 2
+                setOnCheckedChangeListener { _, _ -> refreshButton() }
+            }
+            boxes += box
+            items.addView(box)
+        }
+        val selectAll = findViewById<android.widget.CheckBox>(R.id.playlistSelectAll)
+        selectAll.setOnCheckedChangeListener(null)
+        selectAll.isChecked = true
+        selectAll.setOnCheckedChangeListener { _, checked -> boxes.forEach { it.isChecked = checked } }
+        refreshButton()
+
+        button.setOnClickListener {
+            val checkedChip = chips.findViewById<com.google.android.material.chip.Chip>(chips.checkedChipId)
+            val choice = choices.getOrNull(checkedChip?.tag as? Int ?: 0) ?: choices[0]
+            val picked = playlist.entries.filterIndexed { i, _ -> boxes[i].isChecked }
+            pendingPlaylist = picked.map {
+                DownloadEngine.newTask(it.url, it.title, it.thumbnail, choice, fetchExtraArgs, playlist.title)
+            }
+            pendingChoice = null
+            requestPermissionsThen()
+        }
+        card.visibility = View.VISIBLE
+    }
+
     private fun refreshQualitySelection() {
         for (i in 0 until qualityList.childCount) {
             val row = qualityList.getChildAt(i)
@@ -296,6 +394,12 @@ class DownloadActivity : AppCompatActivity() {
 
     private fun startDownload() {
         pendingChoice = choices.getOrNull(selectedChoice) ?: return
+        pendingPlaylist = null
+        requestPermissionsThen()
+    }
+
+    /** Asks for storage (Android 8–9) or notifications (Android 13+) if needed, then starts. */
+    private fun requestPermissionsThen() {
         when {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
@@ -310,6 +414,15 @@ class DownloadActivity : AppCompatActivity() {
     }
 
     private fun startPendingDownload() {
+        pendingPlaylist?.let { tasks ->
+            pendingPlaylist = null
+            DownloadEngine.enqueueAll(this, tasks)
+            toast(getString(R.string.playlist_queued, tasks.size))
+            findViewById<View>(R.id.playlistCard).visibility = View.GONE
+            previewCard.visibility = View.GONE
+            urlInput.setText("")
+            return
+        }
         val choice = pendingChoice ?: return
         val video = info ?: return
         val url = infoUrl ?: return
@@ -359,6 +472,7 @@ class DownloadActivity : AppCompatActivity() {
             DownloadTask.State.QUEUED -> getString(R.string.download_state_queued, quality)
             DownloadTask.State.RUNNING -> DownloadText.progressLine(
                 this, task.downloadedBytes, task.totalBytes, task.speedBytesPerSec, task.etaSeconds, task.stage,
+                task.connections,
             )
             DownloadTask.State.DONE -> getString(
                 R.string.download_saved_size, quality, DownloadText.size(this, task.totalBytes),
@@ -417,6 +531,7 @@ class DownloadActivity : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.action_update_engine -> updateEngine()
+            R.id.action_parts -> showPartsPicker()
             R.id.action_open_folder -> {
                 startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 finish()
@@ -424,6 +539,22 @@ class DownloadActivity : AppCompatActivity() {
             else -> return super.onOptionsItemSelected(item)
         }
         return true
+    }
+
+    private fun showPartsPicker() {
+        val choices = DownloadEngine.PART_CHOICES
+        val labels = choices.map {
+            if (it <= 1) getString(R.string.download_parts_off) else getString(R.string.download_parts_value, it)
+        }.toTypedArray()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.download_parts)
+            .setSingleChoiceItems(labels, choices.indexOf(DownloadEngine.parts(this)).coerceAtLeast(0)) { dialog, which ->
+                DownloadEngine.setParts(this, choices[which])
+                dialog.dismiss()
+                toast(getString(R.string.download_parts_note))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun updateEngine() {

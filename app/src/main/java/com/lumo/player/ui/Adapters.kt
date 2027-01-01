@@ -42,6 +42,11 @@ class LibraryAdapter(
     private lateinit var extras: VideoExtras
     private var favourites: Set<String> = emptySet()
     private var selected: Set<String> = emptySet()
+    private var look: Look = Look.MATERIAL
+
+    fun setLook(look: Look) {
+        this.look = look
+    }
 
     fun submit(
         entries: List<Entry>,
@@ -117,12 +122,20 @@ class LibraryAdapter(
         holder.newBadge.contentDescription = context.getString(R.string.new_count, newCount)
         holder.chips.addView(chip(context, countText))
         holder.chips.addView(sizeChip(context, totalBytes))
+        val isFolder = group.kind == Entry.KIND_FOLDER
         holder.icon.setImageResource(
             when (group.kind) {
                 Entry.KIND_FAVOURITES -> R.drawable.ic_favorite
                 Entry.KIND_PLAYLIST -> R.drawable.ic_playlist
-                else -> R.drawable.ic_folder
+                else -> AppTheme.folderIcon(look)
             }
+        )
+        // Desktop-style folders have their own colours; Material's is tinted with the accent.
+        androidx.core.widget.ImageViewCompat.setImageTintList(
+            holder.icon,
+            if (isFolder && !AppTheme.tintFolder(look)) null else android.content.res.ColorStateList.valueOf(
+                MaterialColors.getColor(holder.icon, androidx.appcompat.R.attr.colorPrimary)
+            ),
         )
         // The folder's location is shown only when the "Path" field is switched on.
         val showPath = settings.has(Prefs.FIELD_PATH) && !group.path.isNullOrEmpty()
@@ -141,6 +154,12 @@ class LibraryAdapter(
         // Thumbnail, with the length drawn over it when that option is on.
         val showThumb = s.has(Prefs.FIELD_THUMBNAIL)
         holder.thumbFrame.visibility = if (showThumb) View.VISIBLE else View.GONE
+        // Without thumbnails, show a desktop-style file icon for the file type instead.
+        holder.fileIcon.visibility = if (showThumb) View.GONE else View.VISIBLE
+        if (!showThumb) {
+            holder.fileIcon.look = look
+            holder.fileIcon.extension = Library.extension(video)
+        }
         val lengthOnThumb = showThumb && s.has(Prefs.FIELD_LENGTH) && s.lengthOverThumbnail && video.durationMs > 0L
         holder.duration.visibility = if (lengthOnThumb) View.VISIBLE else View.GONE
         holder.duration.text = formatDuration(video.durationMs)
@@ -167,7 +186,7 @@ class LibraryAdapter(
         }
         if (s.has(Prefs.FIELD_EXTENSION)) {
             Library.extension(video).takeIf { it.isNotEmpty() }?.let {
-                holder.chips.addView(chip(context, it.uppercase(Locale.US)))
+                holder.chips.addView(typeTag(context, it))
             }
         }
         if (s.has(Prefs.FIELD_PLAYED)) {
@@ -215,6 +234,25 @@ class LibraryAdapter(
         holder.thumbShade.visibility = if (isSelected) View.VISIBLE else View.GONE
         // While selecting, the menu button would only get in the way.
         holder.more.visibility = if (selecting) View.INVISIBLE else View.VISIBLE
+    }
+
+    /** The file extension as a small tag, coloured by file type (MP4 blue, MKV purple, ...). */
+    private fun typeTag(context: Context, extension: String): TextView {
+        val density = context.resources.displayMetrics.density
+        return TextView(context).apply {
+            text = extension.uppercase(Locale.US)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(FileTypeIcon.colorFor(extension))
+                cornerRadius = 4f * density
+            }
+            val h = (6 * density).toInt()
+            val v = (2 * density).toInt()
+            setPadding(h, v, h, v)
+            maxLines = 1
+        }
     }
 
     /** A bold red "NEW" label. */
@@ -306,6 +344,7 @@ class LibraryAdapter(
         val more: View = view.findViewById(R.id.more)
         val selectedMark: View = view.findViewById(R.id.selectedMark)
         val newBadge: TextView = view.findViewById(R.id.newBadge)
+        val fileIcon: FileTypeIcon = view.findViewById(R.id.fileIcon)
         val thumbShade: View = view.findViewById(R.id.thumbShade)
 
         init {

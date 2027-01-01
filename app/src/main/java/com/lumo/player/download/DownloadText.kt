@@ -16,6 +16,7 @@ object DownloadText {
         speed: Long,
         etaSeconds: Long,
         stage: DownloadTask.Stage,
+        connections: Int = 0,
     ): String {
         when (stage) {
             DownloadTask.Stage.JOINING -> return context.getString(R.string.download_stage_joining)
@@ -39,6 +40,7 @@ object DownloadText {
             parts += context.getString(R.string.download_starting)
         }
         if (speed > 0L) parts += context.getString(R.string.download_speed, size(context, speed))
+        if (connections > 1) parts += context.getString(R.string.download_parts_label, connections)
         if (etaSeconds > 0L) parts += context.getString(R.string.download_eta, formatDuration(etaSeconds * 1000L))
         return parts.joinToString("  •  ")
     }

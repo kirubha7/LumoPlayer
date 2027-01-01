@@ -181,6 +181,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.lumo.player.ui.AppTheme.apply(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
@@ -216,6 +217,7 @@ class MainActivity : AppCompatActivity() {
             onVideoMore = { video -> showVideoSheet(video) },
             onVideoLongClick = { video -> toggleSelection(video) },
         )
+        adapter.setLook(com.lumo.player.ui.AppTheme.look(this))
         layoutManager = GridLayoutManager(this, 1)
         list.layoutManager = layoutManager
         list.adapter = adapter
@@ -632,10 +634,38 @@ class MainActivity : AppCompatActivity() {
                 measureFrameRatesIfNeeded()
             }
             R.id.action_open_url -> showOpenUrlDialog()
+            R.id.action_theme -> showThemePicker()
             R.id.action_refresh -> if (hasReadPermission()) reload() else requestReadPermission()
             else -> return super.onOptionsItemSelected(item)
         }
         return true
+    }
+
+    /** Material, Windows 11, macOS or Linux look; the screen is rebuilt to apply it. */
+    private fun showThemePicker() {
+        val looks = com.lumo.player.ui.Look.entries
+        val current = com.lumo.player.ui.AppTheme.look(this)
+        val labels = looks.map { look ->
+            android.text.SpannableStringBuilder().apply {
+                append(getString(look.label))
+                append("\n")
+                val start = length
+                append(getString(look.description))
+                setSpan(android.text.style.RelativeSizeSpan(0.8f), start, length, 0)
+                setSpan(android.text.style.ForegroundColorSpan(android.graphics.Color.GRAY), start, length, 0)
+            }
+        }.toTypedArray<CharSequence>()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.theme)
+            .setSingleChoiceItems(labels, looks.indexOf(current)) { dialog, which ->
+                dialog.dismiss()
+                if (looks[which] != current) {
+                    com.lumo.player.ui.AppTheme.setLook(this, looks[which])
+                    recreate()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun showOpenUrlDialog() {

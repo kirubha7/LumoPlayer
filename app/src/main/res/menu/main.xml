@@ -28,6 +28,11 @@
         app:showAsAction="ifRoom" />
 
     <item
+        android:id="@+id/action_theme"
+        android:title="@string/theme"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_open_url"
         android:title="@string/open_url"
         app:showAsAction="never" />

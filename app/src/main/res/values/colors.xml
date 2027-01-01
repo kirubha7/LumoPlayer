@@ -23,4 +23,14 @@
     <color name="series_others">#8A8F98</color>
     <color name="type_tag">#F29A1F</color>
     <color name="type_tag_audio">#2EAD6B</color>
+    <!-- OS looks (dark versions in values-night) -->
+    <color name="windows_accent">#0067C0</color>
+    <color name="windows_background">#F3F3F3</color>
+    <color name="windows_surface">#FBFBFB</color>
+    <color name="mac_accent">#007AFF</color>
+    <color name="mac_background">#F5F5F7</color>
+    <color name="mac_surface">#FFFFFF</color>
+    <color name="linux_accent">#3584E4</color>
+    <color name="linux_background">#FAFAFA</color>
+    <color name="linux_surface">#FFFFFF</color>
 </resources>

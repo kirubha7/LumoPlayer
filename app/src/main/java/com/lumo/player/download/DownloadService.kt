@@ -107,7 +107,7 @@ class DownloadService : Service() {
                 ?.maxByOrNull { it.length() }
                 ?: throw IllegalStateException(getString(R.string.download_no_file))
             DownloadEngine.update(task.id) { it.copy(stage = DownloadTask.Stage.SAVING) }
-            val saved = saveToLibrary(file, task.choice.audioOnly)
+            val saved = saveToLibrary(file, task.choice.audioOnly, task.folder)
             DownloadEngine.update(task.id) {
                 it.copy(
                     state = DownloadTask.State.DONE, progress = 100f, savedUri = saved.toString(),
@@ -132,6 +132,7 @@ class DownloadService : Service() {
 
     /** One yt-dlp run. Reports exact bytes, speed and stage as it goes. */
     private fun download(task: DownloadTask, extraArgs: List<String>, workDir: File) {
+        val parts = DownloadEngine.parts(this)
         workDir.deleteRecursively()
         workDir.mkdirs()
         val request = YoutubeDLRequest(task.url).apply {
@@ -144,6 +145,7 @@ class DownloadService : Service() {
                 "%(progress.eta)s|%(info.vcodec)s|%(info.format_id)s")
             DownloadEngine.addOptions(this, task.choice.options())
             DownloadEngine.addOptions(this, extraArgs)
+            DownloadEngine.addOptions(this, DownloadEngine.multipartOptions(parts))
             // Short, safe file names: title (trimmed) plus the site's video id.
             addOption("-o", File(workDir, "%(title).80B [%(id)s].%(ext)s").absolutePath)
         }
@@ -159,6 +161,7 @@ class DownloadService : Service() {
                     speedBytesPerSec = snapshot.speed,
                     etaSeconds = snapshot.eta,
                     stage = snapshot.stage,
+                    connections = snapshot.connections,
                 )
             }
             notifyProgress(task.title, snapshot)
@@ -177,6 +180,7 @@ class DownloadService : Service() {
             val speed: Long,
             val eta: Long,
             val stage: DownloadTask.Stage,
+            val connections: Int = 0,
         )
 
         private val partTotals = LinkedHashMap<String, Long>()
@@ -185,7 +189,10 @@ class DownloadService : Service() {
         private var stage = DownloadTask.Stage.DOWNLOADING
         private var last: Snapshot? = null
 
+        private var partIndex = -1
+
         fun onLine(line: String): Snapshot? {
+            ARIA2_LINE.find(line)?.let { return onAria2(it) }
             when {
                 line.startsWith("[Merger]") -> return snapshotFor(DownloadTask.Stage.JOINING)
                 line.startsWith("[ExtractAudio]") -> return snapshotFor(DownloadTask.Stage.CONVERTING)
@@ -220,6 +227,59 @@ class DownloadService : Service() {
             return Snapshot(percent, doneBytes, overall, speed, eta, stage).also { last = it }
         }
 
+        /**
+         * aria2c (multi-part) prints "[#2089b0 12MiB/40MiB(30%) CN:8 DL:2.1MiB ETA:13s]".
+         * Each file has its own id (#2089b0); for a video choice the first file is the video, the second the audio.
+         */
+        private fun onAria2(m: MatchResult): Snapshot {
+            val (gid, done, total, conns, speed) = m.destructured
+            val eta = m.groupValues[6]
+            if (gid != currentPart) {
+                currentPart?.let { finishedBytes += partTotals[it] ?: 0L }
+                currentPart = gid
+                partIndex++
+            }
+            val downloaded = bytes(done)
+            val totalBytes = bytes(total)
+            if (totalBytes > 0) partTotals[gid] = totalBytes
+            stage = when {
+                choice.kind != QualityChoice.Kind.VIDEO -> DownloadTask.Stage.DOWNLOADING_AUDIO
+                partIndex == 0 -> DownloadTask.Stage.DOWNLOADING_VIDEO
+                else -> DownloadTask.Stage.DOWNLOADING_AUDIO
+            }
+            val doneBytes = finishedBytes + downloaded
+            val overall = maxOf(partTotals.values.sum(), choice.approxBytes, doneBytes)
+            val percent = if (overall > 0) (doneBytes * 100f / overall).coerceIn(0f, 100f) else 0f
+            return Snapshot(percent, doneBytes, overall, bytes(speed), seconds(eta), stage, conns.toIntOrNull() ?: 0)
+                .also { last = it }
+        }
+
+        private fun bytes(value: String): Long {
+            val m = SIZE.matchEntire(value.trim()) ?: return 0L
+            val number = m.groupValues[1].toDoubleOrNull() ?: return 0L
+            val factor = when (m.groupValues[2].uppercase()) {
+                "K", "KI" -> 1024.0
+                "M", "MI" -> 1024.0 * 1024
+                "G", "GI" -> 1024.0 * 1024 * 1024
+                else -> 1.0
+            }
+            return (number * factor).toLong()
+        }
+
+        private fun seconds(value: String): Long {
+            if (value.isEmpty()) return -1L
+            var total = 0L
+            Regex("""(\d+)([hms])""").findAll(value).forEach {
+                val n = it.groupValues[1].toLong()
+                total += when (it.groupValues[2]) {
+                    "h" -> n * 3600
+                    "m" -> n * 60
+                    else -> n
+                }
+            }
+            return total
+        }
+
         private fun snapshotFor(newStage: DownloadTask.Stage): Snapshot {
             stage = newStage
             val previous = last
@@ -231,7 +291,10 @@ class DownloadService : Service() {
     // ---------------------------------------------------------------- saving
 
     /** Copies the file into the shared Movies (or Music) folder so every app, and the library, sees it. */
-    private fun saveToLibrary(file: File, audio: Boolean): Uri {
+    private fun saveToLibrary(file: File, audio: Boolean, subFolder: String?): Uri {
+        // Playlists get their own folder; keep the name safe for every file system.
+        val extra = subFolder?.replace(Regex("[\\\\/:*?\"<>|]"), "_")?.trim()?.take(80)?.takeIf { it.isNotEmpty() }
+        val folderName = if (extra != null) "$FOLDER/$extra" else FOLDER
         val mime = when (file.extension.lowercase()) {
             "mp4", "m4v" -> "video/mp4"
             "webm" -> if (audio) "audio/webm" else "video/webm"
@@ -247,7 +310,7 @@ class DownloadService : Service() {
             } else {
                 MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             }
-            val folder = (if (audio) Environment.DIRECTORY_MUSIC else Environment.DIRECTORY_MOVIES) + "/" + FOLDER
+            val folder = (if (audio) Environment.DIRECTORY_MUSIC else Environment.DIRECTORY_MOVIES) + "/" + folderName
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
@@ -274,7 +337,7 @@ class DownloadService : Service() {
         val base = Environment.getExternalStoragePublicDirectory(
             if (audio) Environment.DIRECTORY_MUSIC else Environment.DIRECTORY_MOVIES
         )
-        val dir = File(base, FOLDER).apply { mkdirs() }
+        val dir = File(base, folderName).apply { mkdirs() }
         var target = File(dir, file.name)
         var n = 1
         while (target.exists()) target = File(dir, "${file.nameWithoutExtension} ($n).${file.extension}").also { n++ }
@@ -326,7 +389,7 @@ class DownloadService : Service() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastNotify < 700L) return // the system drops updates that come too fast
         lastNotify = now
-        val text = DownloadText.progressLine(this, snapshot.downloaded, snapshot.total, snapshot.speed, snapshot.eta, snapshot.stage)
+        val text = DownloadText.progressLine(this, snapshot.downloaded, snapshot.total, snapshot.speed, snapshot.eta, snapshot.stage, snapshot.connections)
         post(NOTIFY_PROGRESS, progressNotification(title, snapshot.percent.toInt(), snapshot.total <= 0L, text))
     }
 
@@ -380,6 +443,10 @@ class DownloadService : Service() {
     companion object {
         const val FOLDER = "LumoPlayer"
         private const val PROGRESS_TAG = "LUMO|"
+        private val ARIA2_LINE = Regex(
+            """\[#(\w+)\s+([\d.]+[KMG]?i?B)/([\d.]+[KMG]?i?B)\(\d+%\)\s+CN:(\d+)(?:\s+SD:\d+)?\s+DL:([\d.]+[KMG]?i?B)(?:\s+ETA:(\w+))?"""
+        )
+        private val SIZE = Regex("""([\d.]+)\s*([KMG]?i?)B""", RegexOption.IGNORE_CASE)
         private const val CHANNEL_PROGRESS = "downloads_progress"
         private const val CHANNEL_DONE = "downloads_done"
         private const val NOTIFY_PROGRESS = 4201

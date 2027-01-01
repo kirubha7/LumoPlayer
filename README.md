@@ -9,6 +9,14 @@ can't play a file.
 
 ## What it does
 
+**Themes** (⋮ → Theme)
+- Android (Material), **Windows 11**, **macOS** or **Linux (GNOME)**
+- Each changes the folder icons (yellow Windows folders, blue macOS folders, Adwaita folders),
+  file-type icons, font (Open Sans, Inter or Cantarell, close open-source matches for Segoe UI,
+  San Francisco and Cantarell), accent colour, background colours and corner roundness
+- Videos show a file-type tag coloured by format (MP4 blue, MKV purple, AVI orange…); with
+  thumbnails turned off, a desktop-style file icon is shown instead
+
 **Library**
 - View settings dialog (toolbar button), styled after MX Player:
   - View mode: **All folders** (flat folder list), **Files** (every video), **Folders** (real folder tree)
@@ -39,6 +47,12 @@ can't play a file.
   (M4A) or MP3, each with its file type and size
 - Live progress while downloading: "3.1 MB of 23.9 MB • 1.2 MB/s • 0:16 left", showing whether the
   video or audio part is downloading, then joining / converting / saving; also in the notification
+- **Whole playlists:** paste a playlist link (or a video link that's part of one), tick the videos
+  you want, pick one quality for all, and they download one after another into
+  Movies/LumoPlayer/<playlist name>
+- **Multi-part downloading**, like Internet Download Manager: big files are split into 4, 8 or 16
+  parts fetched at the same time (aria2c) and joined into one file; streamed formats fetch that
+  many pieces at once. Set in ⋮ → Parts per download (default 8)
 - Downloads run in the background one at a time; cancel or retry
 - Videos are saved to Movies/LumoPlayer (and appear in the library), audio to Music/LumoPlayer
 - yt-dlp updates itself to the newest nightly build before first use and then daily, because an
@@ -125,6 +139,10 @@ app/src/main/res/layout/activity_player.xml   the player's on-screen controls
 - A separate music player
 
 ## Licence
+
+Fonts bundled for the themes are under the SIL Open Font License (see `licenses/`): Open Sans,
+Inter and Cantarell.
+
 
 Lumo Player is free software under the GNU General Public License v3.0 (see `LICENSE`),
 because it bundles the GPL-3.0 FFmpeg decoders from
