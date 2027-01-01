@@ -30,10 +30,23 @@ class PartsBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         fill.color = accent()
     }
 
+    private var animator: android.animation.ValueAnimator? = null
+
+    /** Moves each segment to its new level over half a second, so progress flows between updates. */
     fun set(parts: List<PartProgress>) {
-        fractions = FloatArray(parts.size) { parts[it].fraction }
+        val target = FloatArray(parts.size) { parts[it].fraction }
         contentDescription = parts.joinToString { "${(it.fraction * 100).toInt()}%" }
-        invalidate()
+        val from = if (fractions.size == target.size) fractions.copyOf() else target
+        animator?.cancel()
+        animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 500L
+            addUpdateListener { a ->
+                val t = a.animatedValue as Float
+                fractions = FloatArray(target.size) { i -> from[i] + (target[i] - from[i]) * t }
+                invalidate()
+            }
+            start()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -127,11 +140,26 @@ class PartRing @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         text.color = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, 0xFF1D1B20.toInt())
     }
 
+    private var animator: android.animation.ValueAnimator? = null
+    private var target = -1f
+
+    /** Sweeps the ring to its new level, so it moves smoothly between updates. */
     fun set(fraction: Float) {
-        this.fraction = fraction.coerceIn(0f, 1f)
-        arc.color = if (this.fraction >= 0.999f) context.getColor(R.color.size_small) else accent()
-        contentDescription = "${(this.fraction * 100).toInt()}%"
-        invalidate()
+        val next = fraction.coerceIn(0f, 1f)
+        if (next == target) return
+        val from = if (target < 0f) next else this.fraction
+        target = next
+        arc.color = if (next >= 0.999f) context.getColor(R.color.size_small) else accent()
+        contentDescription = "${(next * 100).toInt()}%"
+        animator?.cancel()
+        animator = android.animation.ValueAnimator.ofFloat(from, next).apply {
+            duration = 500L
+            addUpdateListener {
+                this@PartRing.fraction = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {

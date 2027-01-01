@@ -46,6 +46,10 @@ data class DownloadTask(
     /** Multi-part downloads: progress of each part, and how full each slice of the file is. */
     val parts: List<PartProgress> = emptyList(),
     val pieces: FloatArray? = null,
+    /** Exact sizes of the files yt-dlp picked (video, then audio), once it says which. */
+    val plannedFiles: List<Long> = emptyList(),
+    /** Which of those files is downloading now (0 = first). */
+    val fileIndex: Int = 0,
 ) {
     enum class State { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
     enum class Stage { DOWNLOADING_VIDEO, DOWNLOADING_AUDIO, DOWNLOADING, JOINING, CONVERTING, SAVING }
@@ -59,6 +63,8 @@ data class QualityChoice(
     val height: Int,
     val kind: Kind,
     val approxBytes: Long,
+    /** Size of every format the site listed, by format id, to know exact sizes once yt-dlp picks. */
+    val formatSizes: Map<String, Long> = emptyMap(),
 ) {
     enum class Kind { VIDEO, AUDIO_M4A, AUDIO_MP3 }
 
@@ -188,6 +194,7 @@ object DownloadEngine {
         return listOf(
             "--downloader", "libaria2c.so",
             // --auto-save-interval=1 keeps aria2c's progress file fresh, which the parts view reads.
+            // -x/-s come after yt-dlp's own -x16 -s16, so aria2c uses these.
             "--downloader-args", "aria2c:-x $parts -s $parts -k 1M --min-split-size=1M --auto-save-interval=1",
             "--downloader", "m3u8:native",
             "--concurrent-fragments", parts.toString(),
@@ -382,7 +389,12 @@ object DownloadEngine {
             val mp3Bytes = if (duration > 0) 192_000L / 8L * duration else 0L
             out += QualityChoice(labels.audioMp3, "MP3", 0, QualityChoice.Kind.AUDIO_MP3, mp3Bytes)
         }
-        return out
+        val sizes = formats.mapNotNull { f ->
+            val id = f.formatId ?: return@mapNotNull null
+            val bytes = if (f.fileSize > 0) f.fileSize else f.fileSizeApproximate
+            if (bytes > 0) id to bytes else null
+        }.toMap()
+        return out.map { it.copy(formatSizes = sizes) }
     }
 
     class Labels(val best: String, val audioM4a: String, val audioMp3: String)

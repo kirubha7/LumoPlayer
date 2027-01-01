@@ -24,7 +24,13 @@ object Aria2Parts {
     private const val BLOCK = 16 * 1024L
 
     /** Bytes finished in each piece, plus the file's total size. */
-    class PieceMap(val total: Long, val pieceLength: Long, val doneInPiece: LongArray)
+    class PieceMap(val total: Long, val pieceLength: Long, val doneInPiece: LongArray, val inFlight: IntArray = IntArray(0)) {
+        fun sizeOf(i: Int): Long {
+            val pieces = doneInPiece.size
+            return if (i == pieces - 1) total - pieceLength * (pieces - 1) else pieceLength
+        }
+        fun isFull(i: Int) = doneInPiece[i] >= sizeOf(i)
+    }
 
     fun read(file: File): PieceMap? = try {
         DataInputStream(FileInputStream(file).buffered()).use { input ->
@@ -49,8 +55,10 @@ object Aria2Parts {
             }
             // Pieces a connection is busy with: count their finished 16 KiB blocks.
             val inFlight = input.readInt()
+            val busy = ArrayList<Int>()
             repeat(inFlight) {
                 val index = input.readInt()
+                if (index in 0 until pieces) busy += index
                 input.readInt() // piece length
                 val blockBitsLength = input.readInt()
                 val blockBits = ByteArray(blockBitsLength).also { input.readFully(it) }
@@ -59,7 +67,7 @@ object Aria2Parts {
                     done[index] = (blocks * BLOCK).coerceAtMost(sizeOf(index))
                 }
             }
-            PieceMap(total, pieceLength, done)
+            PieceMap(total, pieceLength, done, busy.sorted().toIntArray())
         }
     } catch (e: Exception) {
         null // aria2c may be rewriting the file right now; try again next time
@@ -84,6 +92,39 @@ object Aria2Parts {
                 total += sizeOf(i)
             }
             PartProgress(done, total)
+        }
+    }
+
+    /**
+     * The file's real segments, as aria2c works on them. Each connection downloads its own range
+     * from the start, so every busy piece marks a connection, and the run of finished pieces just
+     * before it shows where that connection began. Those starts are remembered between reads, so a
+     * finished range stays its own part; when aria2c hands half of a slow range to a free
+     * connection, a new start appears and the part count grows to match.
+     */
+    class SegmentTracker {
+        private val starts = java.util.TreeSet<Int>()
+
+        fun parts(map: PieceMap): List<PartProgress> {
+            val pieces = map.doneInPiece.size
+            if (pieces == 0) return emptyList()
+            starts += 0
+            for (head in map.inFlight) {
+                var s = head
+                while (s > 0 && s !in starts && map.isFull(s - 1)) s--
+                starts += s
+            }
+            val list = starts.filter { it < pieces }
+            return list.mapIndexed { i, from ->
+                val to = list.getOrNull(i + 1) ?: pieces
+                var done = 0L
+                var total = 0L
+                for (p in from until to) {
+                    done += map.doneInPiece[p]
+                    total += map.sizeOf(p)
+                }
+                PartProgress(done, total)
+            }
         }
     }
 

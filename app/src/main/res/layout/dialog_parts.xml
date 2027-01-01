@@ -30,7 +30,38 @@
             android:textColor="?android:attr/textColorSecondary"
             android:textSize="12sp" />
 
-        <!-- Downloaded / speed / time left / file size -->
+        <!-- What is happening now: downloading, joining, saving, completed -->
+        <LinearLayout
+            android:id="@+id/partsStatusRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_stat_chip"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="8dp">
+
+            <ProgressBar
+                android:id="@+id/partsStatusSpinner"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="8dp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/partsStatus"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Downloaded / speed / time left / total size -->
         <GridLayout
             android:id="@+id/partsSummary"
             android:layout_width="match_parent"
@@ -90,5 +121,15 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:columnCount="4" />
+
+        <TextView
+            android:id="@+id/partsNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="6dp"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="11sp"
+            android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

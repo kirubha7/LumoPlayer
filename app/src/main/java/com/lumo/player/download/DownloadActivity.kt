@@ -487,11 +487,12 @@ class DownloadActivity : AppCompatActivity() {
         dialog.show(task)
     }
 
-    /** Called with every update: refreshes an open popup, and closes it when its download ends. */
+    /** Called with every update: refreshes an open popup. */
     private fun updatePartsDialog(task: DownloadTask) {
         val dialog = partsDialog ?: return
         if (dialog.taskId != task.id) return
-        if (task.state != DownloadTask.State.RUNNING || task.parts.size <= 1) dialog.dismiss() else dialog.update(task)
+        // Keeps updating through joining and saving, and shows "complete" instead of closing.
+        dialog.update(task)
     }
 
     private fun bindTask(row: View, task: DownloadTask) {

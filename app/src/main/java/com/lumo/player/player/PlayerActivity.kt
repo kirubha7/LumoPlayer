@@ -145,6 +145,8 @@ class PlayerActivity : AppCompatActivity() {
     private var gestureSeekTargetMs = 0L
     private var gestureStartBrightness = 0.5f
     private var gestureStartVolume = 0
+    private var gestureVolumeStep = 0
+    private var lastBrightnessSet = -1f
 
     private val handler = Handler(Looper.getMainLooper())
     private val hideControls = Runnable { setControlsVisible(false) }
@@ -842,6 +844,7 @@ class PlayerActivity : AppCompatActivity() {
                     } else {
                         gesture = Gesture.VOLUME
                         gestureStartVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                        gestureVolumeStep = gestureStartVolume
                     }
                 }
 
@@ -863,17 +866,30 @@ class PlayerActivity : AppCompatActivity() {
                     }
                     Gesture.BRIGHTNESS -> {
                         val value = (gestureStartBrightness - dy / (height * 0.8f)).coerceIn(0.01f, 1f)
-                        setWindowBrightness(value)
-                        volumeLevel.hideNow()
+                        // Changing the window's brightness is costly; skip changes too small to see.
+                        if (abs(value - lastBrightnessSet) >= 0.004f) {
+                            setWindowBrightness(value)
+                            lastBrightnessSet = value
+                        }
+                        if (volumeLevel.visibility == View.VISIBLE) volumeLevel.hideNow()
                         brightnessLevel.show(value)
                     }
                     Gesture.VOLUME -> {
                         val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                        val value = (gestureStartVolume - dy / (height * 0.8f) * max)
-                            .roundToInt().coerceIn(0, max)
-                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
-                        brightnessLevel.hideNow()
-                        volumeLevel.show(if (max > 0) value.toFloat() / max else 0f)
+                        // The bar follows the finger smoothly; Android's volume has only about 15
+                        // steps, so the system volume changes only when the nearest step changes.
+                        val level = if (max > 0) {
+                            (gestureStartVolume.toFloat() / max - dy / (height * 0.8f)).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        val step = (level * max).roundToInt().coerceIn(0, max)
+                        if (step != gestureVolumeStep) {
+                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, step, 0)
+                            gestureVolumeStep = step
+                        }
+                        if (brightnessLevel.visibility == View.VISIBLE) brightnessLevel.hideNow()
+                        volumeLevel.show(level)
                     }
                     Gesture.NONE -> Unit
                 }

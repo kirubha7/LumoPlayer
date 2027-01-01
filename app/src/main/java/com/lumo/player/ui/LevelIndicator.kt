@@ -80,17 +80,11 @@ class LevelIndicator @JvmOverloads constructor(
         }
         target = fraction.coerceIn(0f, 1f)
         updateIcon()
-
+        // Follow the finger exactly: swipes report many small moves a second, and animating
+        // each one made the bar trail behind. The bar is drawn at the new level straight away.
         levelAnimator?.cancel()
-        levelAnimator = ValueAnimator.ofFloat(shown, target).apply {
-            duration = 140L
-            interpolator = DecelerateInterpolator()
-            addUpdateListener {
-                shown = it.animatedValue as Float
-                invalidate()
-            }
-            start()
-        }
+        shown = target
+        invalidate()
     }
 
     /** Fades the indicator out after a short pause. */

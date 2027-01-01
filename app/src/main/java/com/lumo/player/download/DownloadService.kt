@@ -172,8 +172,9 @@ class DownloadService : Service() {
         var lastDone = -1L
         var lastTime = 0L
         var speed = 0.0
+        var segments = Aria2Parts.SegmentTracker()
         while (true) {
-            kotlinx.coroutines.delay(800L)
+            kotlinx.coroutines.delay(500L)
             val control = Aria2Parts.currentControlFile(workDir) ?: continue
             val map = Aria2Parts.read(control) ?: continue
             if (control.name != currentFile) {
@@ -182,6 +183,7 @@ class DownloadService : Service() {
                 fileIndex++
                 lastDone = -1L
                 speed = 0.0
+                segments = Aria2Parts.SegmentTracker()
             }
             lastFileTotal = map.total
             val done = map.doneInPiece.sum()
@@ -193,8 +195,15 @@ class DownloadService : Service() {
             lastDone = done
             lastTime = now
 
+            // Total: exact once yt-dlp has said which files it picked (real size of this file,
+            // plus the listed sizes of the files still to come); before that, the estimate.
+            val planned = DownloadEngine.tasks.value.firstOrNull { it.id == task.id }?.plannedFiles.orEmpty()
             val overallDone = finishedBytes + done
-            val overallTotal = maxOf(finishedBytes + map.total, task.choice.approxBytes, overallDone)
+            val overallTotal = if (planned.size > fileIndex) {
+                finishedBytes + map.total + planned.drop(fileIndex + 1).sum()
+            } else {
+                maxOf(finishedBytes + map.total, task.choice.approxBytes, overallDone)
+            }
             val percent = if (overallTotal > 0) (overallDone * 100f / overallTotal).coerceIn(0f, 100f) else 0f
             val eta = if (speed > 1.0) ((overallTotal - overallDone) / speed).toLong() else -1L
             val stage = when {
@@ -202,8 +211,9 @@ class DownloadService : Service() {
                 fileIndex == 0 -> DownloadTask.Stage.DOWNLOADING_VIDEO
                 else -> DownloadTask.Stage.DOWNLOADING_AUDIO
             }
-            val partList = Aria2Parts.parts(map, parts)
+            val partList = segments.parts(map)
             val mapBlocks = Aria2Parts.buckets(map, 64)
+            val index = fileIndex
             DownloadEngine.update(task.id) {
                 val busyAfter = it.stage == DownloadTask.Stage.JOINING || it.stage == DownloadTask.Stage.CONVERTING ||
                     it.stage == DownloadTask.Stage.SAVING
@@ -213,7 +223,7 @@ class DownloadService : Service() {
                     it.copy(
                         parts = partList, pieces = mapBlocks, connections = partList.size,
                         downloadedBytes = overallDone, totalBytes = overallTotal, progress = percent,
-                        speedBytesPerSec = speed.toLong(), etaSeconds = eta, stage = stage,
+                        speedBytesPerSec = speed.toLong(), etaSeconds = eta, stage = stage, fileIndex = index,
                     )
                 }
             }
@@ -226,6 +236,13 @@ class DownloadService : Service() {
 
     private fun runRequest(task: DownloadTask, request: YoutubeDLRequest, tracker: ProgressTracker) {
         YoutubeDL.getInstance().execute(request, task.id) { _, _, line ->
+            // "[info] <id>: Downloading 1 format(s): 401+140" names the files; their listed sizes
+            // give the exact total before any byte arrives.
+            FORMATS_LINE.find(line)?.let { match ->
+                val ids = match.groupValues[1].split('+')
+                val sizes = ids.map { task.choice.formatSizes[it] ?: 0L }
+                if (sizes.all { it > 0L }) DownloadEngine.update(task.id) { it.copy(plannedFiles = sizes) }
+            }
             val snapshot = tracker.onLine(line) ?: return@execute
             val afterDownload = snapshot.stage == DownloadTask.Stage.JOINING || snapshot.stage == DownloadTask.Stage.CONVERTING
             DownloadEngine.update(task.id) {
@@ -519,6 +536,8 @@ class DownloadService : Service() {
     }
 
     companion object {
+        /** yt-dlp's "[info] <id>: Downloading 1 format(s): 401+140" line. */
+        private val FORMATS_LINE = Regex("""Downloading \d+ format\(s\): ([\w-]+(?:\+[\w-]+)*)""")
         const val FOLDER = "Pettagam"
         private const val PROGRESS_TAG = "LUMO|"
         private val ARIA2_LINE = Regex(
