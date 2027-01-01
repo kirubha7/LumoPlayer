@@ -595,6 +595,24 @@ object DownloadEngine {
             caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 
+    /** A playlist's name as a folder name that every file system accepts, or null if nothing is left. */
+    fun folderName(title: String?): String? =
+        title?.replace(Regex("[\\\\/:*?\"<>|]"), "_")?.trim()?.trimEnd('.')?.take(80)?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** Cancels a download if it is still going, removes it from the list and deletes its partial file. */
+    fun delete(context: Context, id: String) {
+        val task = _tasks.value.firstOrNull { it.id == id } ?: return
+        val wasRunning = task.state == DownloadTask.State.RUNNING
+        if (wasRunning) stopProcess(id)
+        remove(id)
+        // A running download's folder is cleared by the service when its process ends; a paused or
+        // queued one has no process, so clear it here.
+        if (!wasRunning) {
+            val dir = java.io.File(context.cacheDir, "downloads/$id")
+            Thread { dir.deleteRecursively() }.start()
+        }
+    }
+
     fun remove(id: String) {
         _tasks.update { list -> list.filterNot { it.id == id } }
     }

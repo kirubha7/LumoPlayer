@@ -460,7 +460,7 @@ class DownloadService : Service() {
     /** Copies the file into the shared Movies (or Music) folder so every app, and the library, sees it. */
     private fun saveToLibrary(file: File, audio: Boolean, subFolder: String?): Uri {
         // Playlists get their own folder; keep the name safe for every file system.
-        val extra = subFolder?.replace(Regex("[\\\\/:*?\"<>|]"), "_")?.trim()?.take(80)?.takeIf { it.isNotEmpty() }
+        val extra = DownloadEngine.folderName(subFolder)
         val folderName = if (extra != null) "$FOLDER/$extra" else FOLDER
         val mime = when (file.extension.lowercase()) {
             "mp4", "m4v" -> "video/mp4"

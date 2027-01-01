@@ -57,7 +57,10 @@ object AppIcons {
     private fun lookup(context: Context, name: String, path: String?): Drawable? {
         val p = path.orEmpty()
         // Our own downloads (and the old LumoPlayer folder) get our icon.
-        if (name == "pettagam" || name == "lumoplayer") return context.getDrawable(R.mipmap.ic_launcher)
+        // Playlist folders live inside Movies/Pettagam and get the same icon.
+        if (name == "pettagam" || name == "lumoplayer" || p.contains("/Pettagam/") || p.endsWith("/Pettagam")) {
+            return context.getDrawable(R.mipmap.ic_launcher)
+        }
         // Android/media/<package>/… belongs to that app.
         Regex("/Android/media/([A-Za-z0-9_.]+)/").find("$p/")?.let { match ->
             appIcon(context, match.groupValues[1])?.let { return it }

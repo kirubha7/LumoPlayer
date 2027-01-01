@@ -66,6 +66,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <TextView
@@ -83,6 +84,19 @@
                 android:layout_height="wrap_content"
                 android:textColor="?android:attr/textColorSecondary"
                 android:textSize="12sp" />
+
+            <ImageButton
+                android:id="@+id/dlInfo"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_info_button"
+                android:contentDescription="@string/download_parts_details"
+                android:padding="5dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_info"
+                android:visibility="gone"
+                app:tint="?attr/colorPrimary" />
         </LinearLayout>
 
         <TextView
@@ -95,6 +109,7 @@
             android:textSize="12sp" />
     </LinearLayout>
 
+    <!-- Pause / resume / play on top, delete below -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -103,20 +118,19 @@
         android:orientation="vertical">
 
         <ImageButton
-            android:id="@+id/dlInfo"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@drawable/bg_info_button"
-            android:contentDescription="@string/download_parts_details"
-            android:src="@drawable/ic_info"
-            app:tint="?attr/colorPrimary"
-            android:visibility="gone" />
-
-        <ImageButton
             android:id="@+id/dlAction"
             android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginTop="4dp"
+            android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless" />
+
+        <ImageButton
+            android:id="@+id/dlDelete"
+            android:layout_width="40dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/download_delete"
+            android:src="@drawable/ic_delete"
+            android:visibility="gone"
+            app:tint="@color/size_large" />
     </LinearLayout>
 </LinearLayout>

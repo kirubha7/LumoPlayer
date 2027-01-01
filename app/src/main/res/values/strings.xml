@@ -417,4 +417,11 @@
     <string name="set_licence">Licence</string>
     <string name="set_licence_summary">Free and open source under the GPL-3.0</string>
     <string name="set_software_decoder">Software decoder</string>
+    <string name="download_delete">Delete download</string>
+    <string name="download_delete_title">Delete this download?</string>
+    <string name="download_delete_message">%1$s\n\nWhat has been downloaded so far will be removed.</string>
+    <string name="download_delete_confirm">Delete</string>
+    <string name="download_in_folder">%1$s • Folder: %2$s</string>
+    <string name="playlist_saves_to">Saves to Movies/Pettagam/%1$s</string>
+    <string name="playlist_folder_default">Playlist</string>
 </resources>

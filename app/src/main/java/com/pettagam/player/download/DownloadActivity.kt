@@ -400,12 +400,14 @@ class DownloadActivity : AppCompatActivity() {
         if (playlist.entries.isEmpty()) return
         val card = findViewById<View>(R.id.playlistCard)
         findViewById<TextView>(R.id.playlistTitle).text = playlist.title
+        val playlistFolder = DownloadEngine.folderName(playlist.title) ?: getString(R.string.playlist_folder_default)
         val totalSec = playlist.entries.sumOf { it.durationSec }
-        findViewById<TextView>(R.id.playlistInfo).text = if (totalSec > 0) {
+        val summary = if (totalSec > 0) {
             getString(R.string.playlist_info, playlist.entries.size, formatDuration(totalSec * 1000L))
         } else {
             getString(R.string.playlist_info_short, playlist.entries.size)
         }
+        findViewById<TextView>(R.id.playlistInfo).text = summary + "\n" + getString(R.string.playlist_saves_to, playlistFolder)
 
         // One quality for every video in the playlist.
         val choices = DownloadEngine.playlistChoices(
@@ -459,7 +461,8 @@ class DownloadActivity : AppCompatActivity() {
             val choice = choices.getOrNull(checkedChip?.tag as? Int ?: 0) ?: choices[0]
             val picked = playlist.entries.filterIndexed { i, _ -> boxes[i].isChecked }
             pendingPlaylist = picked.map {
-                DownloadEngine.newTask(it.url, it.title, it.thumbnail, choice, fetchExtraArgs, playlist.title)
+                // Every video of the playlist goes into one folder named after it.
+                DownloadEngine.newTask(it.url, it.title, it.thumbnail, choice, fetchExtraArgs, playlistFolder)
             }
             pendingChoice = null
             requestPermissionsThen()
@@ -636,6 +639,18 @@ class DownloadActivity : AppCompatActivity() {
             DownloadTask.State.CANCELLED -> getString(R.string.download_state_cancelled)
         }
 
+        // Where it goes: playlist downloads share one folder named after the playlist.
+        if (task.folder != null && task.state != DownloadTask.State.FAILED) {
+            status.text = getString(R.string.download_in_folder, status.text, DownloadEngine.folderName(task.folder) ?: task.folder)
+        }
+
+        // Delete: for anything that hasn't finished. Removes it from the list and its partial file.
+        val delete = row.findViewById<ImageButton>(R.id.dlDelete)
+        delete.visibility = if (task.state == DownloadTask.State.DONE) View.GONE else View.VISIBLE
+        delete.setOnClickListener {
+            if (active) confirmDelete(task) else DownloadEngine.remove(task.id)
+        }
+
         row.setOnClickListener(null)
         when (task.state) {
             DownloadTask.State.RUNNING -> {
@@ -675,9 +690,19 @@ class DownloadActivity : AppCompatActivity() {
         }
         // Long-press: cancel a download that is still going, or remove a finished one from the list.
         row.setOnLongClickListener {
-            if (active) confirmCancel(task) else DownloadEngine.remove(task.id)
+            if (active) confirmDelete(task) else DownloadEngine.remove(task.id)
             true
         }
+    }
+
+    /** Stops the download and takes it off the list; the service clears its partial file. */
+    private fun confirmDelete(task: DownloadTask) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.download_delete_title)
+            .setMessage(getString(R.string.download_delete_message, task.title))
+            .setNegativeButton(R.string.download_cancel_keep, null)
+            .setPositiveButton(R.string.download_delete_confirm) { _, _ -> DownloadEngine.delete(this, task.id) }
+            .show()
     }
 
     private fun confirmCancel(task: DownloadTask) {
