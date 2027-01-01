@@ -74,7 +74,7 @@ object Aria2Parts {
     }
 
     /**
-     * Splits the file into [parts] equal ranges (aria2c starts one connection at each) and sums each.
+     * Splits the file into [parts] equal ranges, the way aria2c splits it (one connection each), and sums each.
      * A small file has fewer pieces than connections; then each piece is its own part.
      */
     fun parts(map: PieceMap, parts: Int): List<PartProgress> {
@@ -92,39 +92,6 @@ object Aria2Parts {
                 total += sizeOf(i)
             }
             PartProgress(done, total)
-        }
-    }
-
-    /**
-     * The file's real segments, as aria2c works on them. Each connection downloads its own range
-     * from the start, so every busy piece marks a connection, and the run of finished pieces just
-     * before it shows where that connection began. Those starts are remembered between reads, so a
-     * finished range stays its own part; when aria2c hands half of a slow range to a free
-     * connection, a new start appears and the part count grows to match.
-     */
-    class SegmentTracker {
-        private val starts = java.util.TreeSet<Int>()
-
-        fun parts(map: PieceMap): List<PartProgress> {
-            val pieces = map.doneInPiece.size
-            if (pieces == 0) return emptyList()
-            starts += 0
-            for (head in map.inFlight) {
-                var s = head
-                while (s > 0 && s !in starts && map.isFull(s - 1)) s--
-                starts += s
-            }
-            val list = starts.filter { it < pieces }
-            return list.mapIndexed { i, from ->
-                val to = list.getOrNull(i + 1) ?: pieces
-                var done = 0L
-                var total = 0L
-                for (p in from until to) {
-                    done += map.doneInPiece[p]
-                    total += map.sizeOf(p)
-                }
-                PartProgress(done, total)
-            }
         }
     }
 

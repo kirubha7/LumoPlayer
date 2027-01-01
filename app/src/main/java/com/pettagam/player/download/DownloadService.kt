@@ -155,7 +155,8 @@ class DownloadService : Service() {
         }
         val tracker = ProgressTracker(task.choice)
         // While aria2c works, read its progress file every second to show each part, like IDM.
-        val partsWatcher = if (parts > 1) scope.launch { watchParts(task, workDir, parts) } else null
+        val splitBytes = DownloadEngine.splitMiB(parts, biggest) * 1024L * 1024L
+        val partsWatcher = if (parts > 1) scope.launch { watchParts(task, workDir, parts, splitBytes) } else null
         try {
             runRequest(task, request, tracker)
         } finally {
@@ -168,7 +169,7 @@ class DownloadService : Service() {
      * overall numbers (done, total, speed, time left), so progress never depends on parsing its console output.
      * The newest progress file is the one aria2c is working on: video first, then audio.
      */
-    private suspend fun watchParts(task: DownloadTask, workDir: File, parts: Int) {
+    private suspend fun watchParts(task: DownloadTask, workDir: File, parts: Int, splitBytes: Long) {
         var currentFile: String? = null
         var fileIndex = -1
         var finishedBytes = 0L // files (video, then audio) already completed
@@ -176,7 +177,6 @@ class DownloadService : Service() {
         var lastDone = -1L
         var lastTime = 0L
         var speed = 0.0
-        var segments = Aria2Parts.SegmentTracker()
         while (true) {
             kotlinx.coroutines.delay(500L)
             val control = Aria2Parts.currentControlFile(workDir) ?: continue
@@ -187,7 +187,6 @@ class DownloadService : Service() {
                 fileIndex++
                 lastDone = -1L
                 speed = 0.0
-                segments = Aria2Parts.SegmentTracker()
             }
             lastFileTotal = map.total
             val done = map.doneInPiece.sum()
@@ -215,7 +214,11 @@ class DownloadService : Service() {
                 fileIndex == 0 -> DownloadTask.Stage.DOWNLOADING_VIDEO
                 else -> DownloadTask.Stage.DOWNLOADING_AUDIO
             }
-            val partList = segments.parts(map)
+            // aria2c splits a file into as many parts as fit at one minimum split size each (at most
+            // [parts]) and never splits them again, so the parts are known exactly. A connection that
+            // YouTube drops leaves a half-done piece behind; it stays inside its part.
+            val fileParts = if (splitBytes > 0L) (map.total / splitBytes).toInt().coerceIn(1, parts) else parts
+            val partList = Aria2Parts.parts(map, fileParts)
             val mapBlocks = Aria2Parts.buckets(map, 64)
             val index = fileIndex
             DownloadEngine.update(task.id) {
@@ -225,8 +228,8 @@ class DownloadService : Service() {
                     it
                 } else {
                     it.copy(
-                        // connections = ranges being fetched right now (at most the chosen number).
-                        parts = partList, pieces = mapBlocks, connections = map.inFlight.size.coerceAtLeast(1),
+                        // connections comes from aria2c's own live "CN:" count (see runRequest).
+                        parts = partList, pieces = mapBlocks,
                         downloadedBytes = overallDone, totalBytes = overallTotal, progress = percent,
                         speedBytesPerSec = speed.toLong(), etaSeconds = eta, stage = stage, fileIndex = index,
                     )
@@ -252,8 +255,11 @@ class DownloadService : Service() {
             val afterDownload = snapshot.stage == DownloadTask.Stage.JOINING || snapshot.stage == DownloadTask.Stage.CONVERTING
             DownloadEngine.update(task.id) {
                 if (it.state != DownloadTask.State.RUNNING) return@update it
-                // With parts, the progress file is the source of truth for the numbers.
-                if (it.parts.isNotEmpty() && !afterDownload) return@update it
+                // With parts, the progress file is the source of truth for the numbers; only keep
+                // aria2c's live connection count from its console line.
+                if (it.parts.isNotEmpty() && !afterDownload) {
+                    return@update if (snapshot.connections > 0) it.copy(connections = snapshot.connections) else it
+                }
                 it.copy(
                     progress = snapshot.percent,
                     downloadedBytes = snapshot.downloaded,

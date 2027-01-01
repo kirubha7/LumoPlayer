@@ -199,9 +199,13 @@ object DownloadEngine {
      * to one part's size (rounded down), so it makes exactly [parts] ranges and never splits them
      * again when a connection finishes early. Streamed formats (HLS) fetch [parts] pieces at once.
      */
+    /** aria2c's minimum split size for a file of [bytes] in [parts]: one part, rounded down to whole MiB. */
+    fun splitMiB(parts: Int, bytes: Long): Long =
+        if (bytes > 0L && parts > 1) (bytes / parts / (1024L * 1024L)).coerceIn(1L, 1024L) else 1L
+
     fun multipartOptions(parts: Int, bytes: Long): List<String> {
         if (parts <= 1) return emptyList()
-        val splitMiB = if (bytes > 0L) (bytes / parts / (1024L * 1024L)).coerceIn(1L, 1024L) else 1L
+        val splitMiB = splitMiB(parts, bytes)
         return listOf(
             "--downloader", "libaria2c.so",
             // -x/-s/-k come after yt-dlp's own -x16 -s16, so aria2c uses these.
