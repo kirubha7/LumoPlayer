@@ -33,6 +33,8 @@ installs update in place. Logo and icon sources are in `branding/`.
     resolution, frame rate, path, size, date). The folder path is hidden unless "Path" is ticked
   - Advanced: length over thumbnail, show hidden files and folders, recognize .nomedia, and
     show videos in the Android system folder (off by default, so app caches stay out of the list)
+- Grid view uses compact folder tiles, about five per row like a desktop file manager (CX File
+  Explorer); videos keep large thumbnails
 - Folders show their video count and a coloured size label (green under 1 GB, amber 1–5 GB, red 5 GB+)
 - Rounded red **NEW** badge on the thumbnail of videos added in the last 7 days and not yet played;
   folders get a round badge on their icon with the number of new videos
@@ -60,6 +62,9 @@ installs update in place. Logo and icon sources are in `branding/`.
 - **Multi-part downloading**, like Internet Download Manager: big files are split into 4, 8 or 16
   parts fetched at the same time (aria2c) and joined into one file; streamed formats fetch that
   many pieces at once. Set in ⋮ → Parts per download (default 8)
+- While a multi-part download runs, **Show parts** draws an IDM-style bar of the whole file with
+  each part's start and progress, and lists every part's downloaded / total size (read from
+  aria2c's progress file every second)
 - Downloads run in the background one at a time; cancel or retry
 - Videos are saved to Movies/Pettagam (and appear in the library), audio to Music/Pettagam
 - yt-dlp updates itself to the newest nightly build before first use and then daily, because an

@@ -55,6 +55,47 @@
             android:maxLines="3"
             android:textColor="?android:attr/textColorSecondary"
             android:textSize="12sp" />
+
+        <!-- Multi-part details, like Internet Download Manager's "Show details" -->
+        <TextView
+            android:id="@+id/dlPartsToggle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:textColor="?attr/colorPrimary"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/dlPartsBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/download_parts_bar"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="11sp" />
+
+            <com.lumo.player.download.SegmentBar
+                android:id="@+id/dlSegments"
+                android:layout_width="match_parent"
+                android:layout_height="14dp"
+                android:layout_marginTop="4dp" />
+
+            <GridLayout
+                android:id="@+id/dlPartsGrid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:columnCount="2" />
+        </LinearLayout>
     </LinearLayout>
 
     <ImageButton

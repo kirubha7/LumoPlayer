@@ -150,6 +150,30 @@ class DownloadService : Service() {
             addOption("-o", File(workDir, "%(title).80B [%(id)s].%(ext)s").absolutePath)
         }
         val tracker = ProgressTracker(task.choice)
+        // While aria2c works, read its progress file every second to show each part, like IDM.
+        val partsWatcher = if (parts > 1) scope.launch { watchParts(task.id, workDir, parts) } else null
+        try {
+            runRequest(task, request, tracker)
+        } finally {
+            partsWatcher?.cancel()
+        }
+    }
+
+    /** The newest progress file is the one aria2c is working on (video first, then audio). */
+    private suspend fun watchParts(taskId: String, workDir: File, parts: Int) {
+        while (true) {
+            kotlinx.coroutines.delay(800L)
+            val control = Aria2Parts.currentControlFile(workDir) ?: continue
+            val map = Aria2Parts.read(control) ?: continue
+            val partList = Aria2Parts.parts(map, parts)
+            val pieceFill = Aria2Parts.buckets(map)
+            DownloadEngine.update(taskId) {
+                if (it.state != DownloadTask.State.RUNNING) it else it.copy(parts = partList, pieces = pieceFill)
+            }
+        }
+    }
+
+    private fun runRequest(task: DownloadTask, request: YoutubeDLRequest, tracker: ProgressTracker) {
         YoutubeDL.getInstance().execute(request, task.id) { _, _, line ->
             val snapshot = tracker.onLine(line) ?: return@execute
             DownloadEngine.update(task.id) {

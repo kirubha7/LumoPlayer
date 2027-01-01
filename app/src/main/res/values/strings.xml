@@ -299,4 +299,8 @@
     <string name="download_parts_value">%1$d parts at once</string>
     <string name="download_parts_note">Big files are split into parts that download at the same time and are joined into one file, like Internet Download Manager. More parts is usually faster, but some sites slow down or block too many connections.</string>
     <string name="download_parts_label">%1$d parts</string>
+    <string name="download_parts_show">Show parts (%1$d) ▾</string>
+    <string name="download_parts_hide">Hide parts ▴</string>
+    <string name="download_parts_bar">Start positions and progress of each part</string>
+    <string name="download_part_row">%1$d  %2$s / %3$s  %4$d%%</string>
 </resources>

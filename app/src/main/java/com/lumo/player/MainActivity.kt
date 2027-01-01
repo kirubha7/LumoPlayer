@@ -434,8 +434,19 @@ class MainActivity : AppCompatActivity() {
         screenTitle = screen.title
         screenCanGoBack = screen.canGoBack
 
-        val columns = if (s.grid) (resources.configuration.screenWidthDp / 170).coerceAtLeast(2) else 1
-        if (layoutManager.spanCount != columns) layoutManager.spanCount = columns
+        // Grid: small folder tiles (about 80 dp each, like a file manager) and wider video tiles
+        // share one grid, so the span count is a multiple of both column counts.
+        val width = resources.configuration.screenWidthDp
+        val videoColumns = if (s.grid) (width / 170).coerceAtLeast(2) else 1
+        val folderColumns = if (s.grid) (width / 80).coerceIn(3, 8) else 1
+        val span = videoColumns * folderColumns
+        if (layoutManager.spanCount != span) layoutManager.spanCount = span
+        layoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int = when (adapter.entryAt(position)) {
+                is Entry.Group -> videoColumns // one of folderColumns per row
+                else -> folderColumns // one of videoColumns per row
+            }
+        }
 
         shownVideos = screen.entries.filterIsInstance<Entry.Item>().map { it.video }
         // Forget selected videos that are no longer listed (deleted, filtered out).

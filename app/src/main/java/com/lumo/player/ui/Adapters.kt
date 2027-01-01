@@ -82,6 +82,8 @@ class LibraryAdapter(
 
     override fun getItemCount(): Int = entries.size
 
+    fun entryAt(position: Int): Entry? = entries.getOrNull(position)
+
     override fun getItemViewType(position: Int): Int {
         val grid = settings.grid
         return when (entries[position]) {
@@ -114,14 +116,24 @@ class LibraryAdapter(
         val countText = context.resources.getQuantityString(R.plurals.video_count, count, count)
         val totalBytes = group.videos.sumOf { it.sizeBytes }
         // Count as a plain grey label, size as a coloured label (green / amber / red by size).
-        holder.chips.removeAllViews()
+        holder.chips?.removeAllViews()
         // New videos: a round count badge on the folder icon (99+ when there are many).
         val newCount = group.videos.count { extras.isNew(it) }
         holder.newBadge.visibility = if (newCount > 0) View.VISIBLE else View.GONE
         holder.newBadge.text = if (newCount > 99) "99+" else newCount.toString()
         holder.newBadge.contentDescription = context.getString(R.string.new_count, newCount)
-        holder.chips.addView(chip(context, countText))
-        holder.chips.addView(sizeChip(context, totalBytes))
+        holder.chips?.addView(chip(context, countText))
+        holder.chips?.addView(sizeChip(context, totalBytes))
+        // Compact grid tile: "25 · 871 MB" on one small line, the size in its size colour.
+        holder.summary?.text = android.text.SpannableStringBuilder().apply {
+            append(group.videos.size.toString())
+            append("  ·  ")
+            val start = length
+            append(android.text.format.Formatter.formatShortFileSize(context, totalBytes))
+            setSpan(android.text.style.ForegroundColorSpan(sizeColor(context, totalBytes)), start, length, 0)
+            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, length, 0)
+        }
+        holder.summary?.contentDescription = "$countText, " + android.text.format.Formatter.formatShortFileSize(context, totalBytes)
         val isFolder = group.kind == Entry.KIND_FOLDER
         holder.icon.setImageResource(
             when (group.kind) {
@@ -289,6 +301,14 @@ class LibraryAdapter(
         }
     }
 
+    private fun sizeColor(context: Context, bytes: Long): Int = context.getColor(
+        when {
+            bytes >= 5L * GB -> R.color.size_large
+            bytes >= 1L * GB -> R.color.size_medium
+            else -> R.color.size_small
+        }
+    )
+
     /** A filled, coloured label for a folder's total size. */
     private fun sizeChip(context: Context, bytes: Long): TextView {
         val density = context.resources.displayMetrics.density
@@ -328,7 +348,8 @@ class LibraryAdapter(
     class GroupHolder(view: View) : RecyclerView.ViewHolder(view) {
         val icon: ImageView = view.findViewById(R.id.folderIcon)
         val name: TextView = view.findViewById(R.id.folderName)
-        val chips: FlowLayout = view.findViewById(R.id.folderChips)
+        val chips: FlowLayout? = view.findViewById(R.id.folderChips)
+        val summary: TextView? = view.findViewById(R.id.folderSummary)
         val path: TextView? = view.findViewById(R.id.folderPath)
         val newBadge: TextView = view.findViewById(R.id.newBadge)
     }

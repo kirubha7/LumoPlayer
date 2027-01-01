@@ -453,7 +453,63 @@ class DownloadActivity : AppCompatActivity() {
         for (task in tasks) taskRows[task.id]?.let { bindTask(it, task) }
     }
 
+    /** Download ids whose parts are collapsed (parts show by default while downloading). */
+    private val collapsedParts = HashSet<String>()
+
+    /** IDM-style: a bar of the whole file with each part's start, then each part's size and progress. */
+    private fun bindParts(row: View, task: DownloadTask) {
+        val toggle = row.findViewById<TextView>(R.id.dlPartsToggle)
+        val box = row.findViewById<View>(R.id.dlPartsBox)
+        val pieces = task.pieces
+        val show = task.state == DownloadTask.State.RUNNING && task.parts.size > 1 && pieces != null
+        if (!show) {
+            toggle.visibility = View.GONE
+            box.visibility = View.GONE
+            return
+        }
+        val open = task.id !in collapsedParts
+        toggle.visibility = View.VISIBLE
+        toggle.text = if (open) getString(R.string.download_parts_hide) else getString(R.string.download_parts_show, task.parts.size)
+        toggle.setOnClickListener {
+            if (!collapsedParts.remove(task.id)) collapsedParts += task.id
+            bindParts(row, task)
+        }
+        box.visibility = if (open) View.VISIBLE else View.GONE
+        if (!open) return
+
+        row.findViewById<SegmentBar>(R.id.dlSegments).set(pieces!!, task.parts)
+        val grid = row.findViewById<android.widget.GridLayout>(R.id.dlPartsGrid)
+        if (grid.childCount != task.parts.size) {
+            grid.removeAllViews()
+            repeat(task.parts.size) {
+                grid.addView(
+                    TextView(this).apply {
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                        setTextColor(getColor(android.R.color.darker_gray))
+                        typeface = android.graphics.Typeface.MONOSPACE
+                        maxLines = 1
+                        setPadding(0, 2, 8, 2)
+                    },
+                    android.widget.GridLayout.LayoutParams(
+                        android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED),
+                        android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f),
+                    ).apply { width = 0 },
+                )
+            }
+        }
+        task.parts.forEachIndexed { i, part ->
+            (grid.getChildAt(i) as TextView).text = getString(
+                R.string.download_part_row,
+                i + 1,
+                DownloadText.size(this, part.done),
+                DownloadText.size(this, part.total),
+                (part.fraction * 100f).toInt(),
+            )
+        }
+    }
+
     private fun bindTask(row: View, task: DownloadTask) {
+        bindParts(row, task)
         val bar = row.findViewById<ProgressBar>(R.id.dlProgress)
         val status = row.findViewById<TextView>(R.id.dlStatus)
         val action = row.findViewById<ImageButton>(R.id.dlAction)

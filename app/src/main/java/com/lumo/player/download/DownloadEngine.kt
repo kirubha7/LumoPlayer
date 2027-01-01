@@ -43,6 +43,9 @@ data class DownloadTask(
     val folder: String? = null,
     /** How many connections the file is being fetched over (multi-part downloads). */
     val connections: Int = 0,
+    /** Multi-part downloads: progress of each part, and how full each slice of the file is. */
+    val parts: List<PartProgress> = emptyList(),
+    val pieces: FloatArray? = null,
 ) {
     enum class State { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
     enum class Stage { DOWNLOADING_VIDEO, DOWNLOADING_AUDIO, DOWNLOADING, JOINING, CONVERTING, SAVING }
@@ -184,7 +187,8 @@ object DownloadEngine {
         if (parts <= 1) return emptyList()
         return listOf(
             "--downloader", "libaria2c.so",
-            "--downloader-args", "aria2c:-x $parts -s $parts -k 1M --min-split-size=1M",
+            // --auto-save-interval=1 keeps aria2c's progress file fresh, which the parts view reads.
+            "--downloader-args", "aria2c:-x $parts -s $parts -k 1M --min-split-size=1M --auto-save-interval=1",
             "--downloader", "m3u8:native",
             "--concurrent-fragments", parts.toString(),
         )
