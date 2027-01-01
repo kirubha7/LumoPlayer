@@ -20,8 +20,6 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -59,7 +57,11 @@ class DownloadActivity : AppCompatActivity() {
     private lateinit var fetchingText: TextView
     private lateinit var fetchError: TextView
     private lateinit var previewCard: MaterialCardView
-    private lateinit var qualityGroup: RadioGroup
+    private lateinit var qualityList: LinearLayout
+    private var selectedChoice = 0
+    private var fetchExtraArgs: List<String> = emptyList()
+    /** Download rows by task id, updated in place so progress moves smoothly. */
+    private val taskRows = LinkedHashMap<String, View>()
     private lateinit var downloadRows: LinearLayout
     private lateinit var downloadsHeader: View
 
@@ -96,7 +98,7 @@ class DownloadActivity : AppCompatActivity() {
         fetchingText = findViewById(R.id.fetchingText)
         fetchError = findViewById(R.id.fetchError)
         previewCard = findViewById(R.id.previewCard)
-        qualityGroup = findViewById(R.id.qualityGroup)
+        qualityList = findViewById(R.id.qualityList)
         downloadRows = findViewById(R.id.downloadRows)
         downloadsHeader = findViewById(R.id.downloadsHeader)
 
@@ -128,6 +130,20 @@ class DownloadActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 DownloadEngine.tasks.collect { showTasks(it) }
+            }
+        }
+        // Say what's happening while the engine starts or updates itself.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                DownloadEngine.status.collect { status ->
+                    fetchingText.setText(
+                        when (status) {
+                            DownloadEngine.Status.Starting -> R.string.download_engine_starting
+                            DownloadEngine.Status.Updating -> R.string.download_engine_updating
+                            DownloadEngine.Status.Idle -> R.string.download_fetching
+                        }
+                    )
+                }
             }
         }
 
@@ -205,11 +221,11 @@ class DownloadActivity : AppCompatActivity() {
         fetchButton.isEnabled = false
         fetchJob = lifecycleScope.launch {
             try {
-                fetchingText.setText(R.string.download_fetching)
                 val result = DownloadEngine.fetchInfo(this@DownloadActivity, url)
-                info = result
+                info = result.info
                 infoUrl = url
-                showPreview(result)
+                fetchExtraArgs = result.extraArgs
+                showPreview(result.info)
             } catch (e: Exception) {
                 fetchError.text = getString(R.string.download_fetch_failed, shortError(e.message))
                 fetchError.visibility = View.VISIBLE
@@ -233,28 +249,53 @@ class DownloadActivity : AppCompatActivity() {
             visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
         }
 
-        choices = DownloadEngine.choicesFor(video, getString(R.string.quality_best), getString(R.string.quality_audio))
-        qualityGroup.removeAllViews()
-        choices.forEachIndexed { index, choice ->
-            val size = if (choice.approxBytes > 0) "   ≈ " + Formatter.formatShortFileSize(this, choice.approxBytes) else ""
-            qualityGroup.addView(RadioButton(this).apply {
-                id = View.generateViewId()
-                tag = index
-                text = choice.label + size
-                minHeight = (48 * resources.displayMetrics.density).toInt()
-            })
-        }
+        choices = DownloadEngine.choicesFor(
+            video,
+            DownloadEngine.Labels(
+                getString(R.string.quality_best),
+                getString(R.string.quality_audio_m4a),
+                getString(R.string.quality_audio_mp3),
+            ),
+        )
         // Default: 1080p when offered (a good size/quality balance), otherwise best.
-        val preferred = choices.indexOfFirst { it.height == 1080 }.takeIf { it >= 0 } ?: 0
-        (qualityGroup.getChildAt(preferred) as? RadioButton)?.isChecked = true
+        selectedChoice = choices.indexOfFirst { it.height == 1080 }.takeIf { it >= 0 } ?: 0
+        qualityList.removeAllViews()
+        choices.forEachIndexed { index, choice ->
+            val row = LayoutInflater.from(this).inflate(R.layout.item_quality, qualityList, false)
+            row.findViewById<TextView>(R.id.qualityType).apply {
+                text = choice.container
+                if (choice.audioOnly) backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.type_tag_audio))
+            }
+            row.findViewById<TextView>(R.id.qualityLabel).text = choice.label
+            row.findViewById<TextView>(R.id.qualitySize).text = if (choice.approxBytes > 0) {
+                // Exact sizes for most YouTube formats; an estimate from the bitrate otherwise.
+                getString(R.string.download_approx_size, DownloadText.size(this, choice.approxBytes))
+            } else {
+                getString(R.string.download_size_unknown)
+            }
+            row.setOnClickListener {
+                selectedChoice = index
+                refreshQualitySelection()
+            }
+            qualityList.addView(row)
+        }
+        refreshQualitySelection()
         previewCard.visibility = View.VISIBLE
+    }
+
+    private fun refreshQualitySelection() {
+        for (i in 0 until qualityList.childCount) {
+            val row = qualityList.getChildAt(i)
+            val picked = i == selectedChoice
+            row.isActivated = picked
+            row.findViewById<com.google.android.material.radiobutton.MaterialRadioButton>(R.id.qualityRadio).isChecked = picked
+        }
     }
 
     // ---------------------------------------------------------------- downloading
 
     private fun startDownload() {
-        val checked = qualityGroup.findViewById<RadioButton>(qualityGroup.checkedRadioButtonId) ?: return
-        pendingChoice = choices.getOrNull(checked.tag as Int) ?: return
+        pendingChoice = choices.getOrNull(selectedChoice) ?: return
         when {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
@@ -273,7 +314,7 @@ class DownloadActivity : AppCompatActivity() {
         val video = info ?: return
         val url = infoUrl ?: return
         pendingChoice = null
-        DownloadEngine.enqueue(this, url, video.title ?: url, video.thumbnail, choice)
+        DownloadEngine.enqueue(this, url, video.title ?: url, video.thumbnail, choice, fetchExtraArgs)
         toast(getString(R.string.download_started))
         previewCard.visibility = View.GONE
         urlInput.setText("")
@@ -281,40 +322,52 @@ class DownloadActivity : AppCompatActivity() {
 
     private fun showTasks(tasks: List<DownloadTask>) {
         downloadsHeader.visibility = if (tasks.isEmpty()) View.GONE else View.VISIBLE
-        downloadRows.removeAllViews()
-        for (task in tasks) downloadRows.addView(taskRow(task))
+        val ids = tasks.map { it.id }
+        if (ids != taskRows.keys.toList()) {
+            // Downloads were added or removed: rebuild the list once.
+            downloadRows.removeAllViews()
+            taskRows.clear()
+            for (task in tasks) {
+                val row = LayoutInflater.from(this).inflate(R.layout.item_download, downloadRows, false)
+                row.findViewById<View>(R.id.thumbFrame).clipToOutline = true
+                UrlImages.load(lifecycleScope, row.findViewById(R.id.thumb), task.thumbnail)
+                row.findViewById<TextView>(R.id.dlTitle).text = task.title
+                downloadRows.addView(row)
+                taskRows[task.id] = row
+            }
+        }
+        // Otherwise just update each row, so the bar and the numbers move smoothly.
+        for (task in tasks) taskRows[task.id]?.let { bindTask(it, task) }
     }
 
-    private fun taskRow(task: DownloadTask): View {
-        val row = LayoutInflater.from(this).inflate(R.layout.item_download, downloadRows, false)
-        row.findViewById<View>(R.id.thumbFrame).clipToOutline = true
-        UrlImages.load(lifecycleScope, row.findViewById(R.id.thumb), task.thumbnail)
-        row.findViewById<TextView>(R.id.dlTitle).text = task.title
+    private fun bindTask(row: View, task: DownloadTask) {
         val bar = row.findViewById<ProgressBar>(R.id.dlProgress)
         val status = row.findViewById<TextView>(R.id.dlStatus)
         val action = row.findViewById<ImageButton>(R.id.dlAction)
+        val active = task.state == DownloadTask.State.QUEUED || task.state == DownloadTask.State.RUNNING
 
-        bar.isIndeterminate = task.state == DownloadTask.State.QUEUED ||
-            (task.state == DownloadTask.State.RUNNING && task.progress <= 0f)
-        bar.progress = (task.progress * 10f).toInt()
-        bar.visibility = if (task.state == DownloadTask.State.QUEUED || task.state == DownloadTask.State.RUNNING) {
-            View.VISIBLE
-        } else {
-            View.GONE
-        }
+        bar.visibility = if (active) View.VISIBLE else View.GONE
+        val waiting = task.state == DownloadTask.State.QUEUED ||
+            (task.state == DownloadTask.State.RUNNING && task.totalBytes <= 0L && task.downloadedBytes <= 0L) ||
+            task.stage == DownloadTask.Stage.JOINING || task.stage == DownloadTask.Stage.CONVERTING ||
+            task.stage == DownloadTask.Stage.SAVING
+        if (bar.isIndeterminate != waiting) bar.isIndeterminate = waiting
+        if (!waiting) bar.setProgress((task.progress * 10f).toInt(), true)
 
         val quality = task.choice.label
         status.text = when (task.state) {
             DownloadTask.State.QUEUED -> getString(R.string.download_state_queued, quality)
-            DownloadTask.State.RUNNING -> {
-                val eta = if (task.etaSeconds > 0) " • " + getString(R.string.download_eta, formatDuration(task.etaSeconds * 1000L)) else ""
-                getString(R.string.download_state_running, quality, task.progress.toInt()) + eta
-            }
-            DownloadTask.State.DONE -> getString(R.string.download_state_done, quality)
+            DownloadTask.State.RUNNING -> DownloadText.progressLine(
+                this, task.downloadedBytes, task.totalBytes, task.speedBytesPerSec, task.etaSeconds, task.stage,
+            )
+            DownloadTask.State.DONE -> getString(
+                R.string.download_saved_size, quality, DownloadText.size(this, task.totalBytes),
+            )
             DownloadTask.State.FAILED -> getString(R.string.download_state_failed, task.error.orEmpty())
             DownloadTask.State.CANCELLED -> getString(R.string.download_state_cancelled)
         }
 
+        row.setOnClickListener(null)
         when (task.state) {
             DownloadTask.State.QUEUED, DownloadTask.State.RUNNING -> {
                 action.setImageResource(R.drawable.ic_close)
@@ -335,12 +388,9 @@ class DownloadActivity : AppCompatActivity() {
             }
         }
         row.setOnLongClickListener {
-            if (task.state != DownloadTask.State.RUNNING && task.state != DownloadTask.State.QUEUED) {
-                DownloadEngine.remove(task.id)
-            }
+            if (!active) DownloadEngine.remove(task.id)
             true
         }
-        return row
     }
 
     private fun play(task: DownloadTask) {

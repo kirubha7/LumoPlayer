@@ -90,28 +90,29 @@ class DownloadService : Service() {
     private fun runTask(task: DownloadTask) {
         DownloadEngine.update(task.id) { it.copy(state = DownloadTask.State.RUNNING, progress = 0f) }
         val workDir = File(cacheDir, "downloads/${task.id}")
-        workDir.deleteRecursively()
-        workDir.mkdirs()
         try {
-            val request = YoutubeDLRequest(task.url).apply {
-                addOption("--no-playlist")
-                addOption("--no-mtime")
-                addOption("-f", task.choice.formatSelector())
-                if (!task.choice.audioOnly) addOption("--merge-output-format", "mp4")
-                // Short, safe file names: title (trimmed) plus the site's video id.
-                addOption("-o", File(workDir, "%(title).80B [%(id)s].%(ext)s").absolutePath)
-            }
-            YoutubeDL.getInstance().execute(request, task.id) { progress, eta, _ ->
-                DownloadEngine.update(task.id) { it.copy(progress = progress.coerceIn(0f, 100f), etaSeconds = eta) }
-                notifyProgress(task.title, progress)
+            try {
+                download(task, task.extraArgs, workDir)
+            } catch (e: Exception) {
+                // YouTube asked to sign in: try again through other YouTube clients.
+                if (e is YoutubeDL.CanceledException || !DownloadEngine.isSignInError(e.message) ||
+                    task.extraArgs == DownloadEngine.YOUTUBE_FALLBACK
+                ) {
+                    throw e
+                }
+                download(task, DownloadEngine.YOUTUBE_FALLBACK, workDir)
             }
             val file = workDir.listFiles()
                 ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
                 ?.maxByOrNull { it.length() }
                 ?: throw IllegalStateException(getString(R.string.download_no_file))
+            DownloadEngine.update(task.id) { it.copy(stage = DownloadTask.Stage.SAVING) }
             val saved = saveToLibrary(file, task.choice.audioOnly)
             DownloadEngine.update(task.id) {
-                it.copy(state = DownloadTask.State.DONE, progress = 100f, savedUri = saved.toString())
+                it.copy(
+                    state = DownloadTask.State.DONE, progress = 100f, savedUri = saved.toString(),
+                    downloadedBytes = file.length(), totalBytes = file.length(), speedBytesPerSec = 0L,
+                )
             }
             notifyDone(task, saved)
         } catch (e: YoutubeDL.CanceledException) {
@@ -126,6 +127,104 @@ class DownloadService : Service() {
             }
         } finally {
             workDir.deleteRecursively()
+        }
+    }
+
+    /** One yt-dlp run. Reports exact bytes, speed and stage as it goes. */
+    private fun download(task: DownloadTask, extraArgs: List<String>, workDir: File) {
+        workDir.deleteRecursively()
+        workDir.mkdirs()
+        val request = YoutubeDLRequest(task.url).apply {
+            addOption("--no-playlist")
+            addOption("--no-mtime")
+            addOption("--newline")
+            // One machine-readable line per progress update: downloaded|total|estimate|speed|eta|vcodec
+            addOption("--progress-template", "download:$PROGRESS_TAG%(progress.downloaded_bytes)s|" +
+                "%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|" +
+                "%(progress.eta)s|%(info.vcodec)s|%(info.format_id)s")
+            DownloadEngine.addOptions(this, task.choice.options())
+            DownloadEngine.addOptions(this, extraArgs)
+            // Short, safe file names: title (trimmed) plus the site's video id.
+            addOption("-o", File(workDir, "%(title).80B [%(id)s].%(ext)s").absolutePath)
+        }
+        val tracker = ProgressTracker(task.choice)
+        YoutubeDL.getInstance().execute(request, task.id) { _, _, line ->
+            val snapshot = tracker.onLine(line) ?: return@execute
+            DownloadEngine.update(task.id) {
+                if (it.state != DownloadTask.State.RUNNING) return@update it
+                it.copy(
+                    progress = snapshot.percent,
+                    downloadedBytes = snapshot.downloaded,
+                    totalBytes = snapshot.total,
+                    speedBytesPerSec = snapshot.speed,
+                    etaSeconds = snapshot.eta,
+                    stage = snapshot.stage,
+                )
+            }
+            notifyProgress(task.title, snapshot)
+        }
+    }
+
+    /**
+     * Turns yt-dlp's output into one overall progress figure. Video and audio arrive as separate
+     * files (each with its own size), so finished parts are added up with the current one.
+     */
+    private class ProgressTracker(private val choice: QualityChoice) {
+        class Snapshot(
+            val percent: Float,
+            val downloaded: Long,
+            val total: Long,
+            val speed: Long,
+            val eta: Long,
+            val stage: DownloadTask.Stage,
+        )
+
+        private val partTotals = LinkedHashMap<String, Long>()
+        private var finishedBytes = 0L
+        private var currentPart: String? = null
+        private var stage = DownloadTask.Stage.DOWNLOADING
+        private var last: Snapshot? = null
+
+        fun onLine(line: String): Snapshot? {
+            when {
+                line.startsWith("[Merger]") -> return snapshotFor(DownloadTask.Stage.JOINING)
+                line.startsWith("[ExtractAudio]") -> return snapshotFor(DownloadTask.Stage.CONVERTING)
+                !line.startsWith(PROGRESS_TAG) -> return null
+            }
+            val fields = line.removePrefix(PROGRESS_TAG).split('|')
+            if (fields.size < 7) return null
+            val downloaded = fields[0].toDoubleOrNull()?.toLong() ?: return null
+            val total = fields[1].toDoubleOrNull()?.toLong() ?: fields[2].toDoubleOrNull()?.toLong() ?: 0L
+            val speed = fields[3].toDoubleOrNull()?.toLong() ?: 0L
+            val eta = fields[4].toDoubleOrNull()?.toLong() ?: -1L
+            val vcodec = fields[5]
+            val part = fields[6]
+
+            if (part != currentPart) {
+                // A new file started: the previous one is complete.
+                currentPart?.let { finishedBytes += partTotals[it] ?: 0L }
+                currentPart = part
+            }
+            if (total > 0) partTotals[part] = total
+            stage = when {
+                choice.kind != QualityChoice.Kind.VIDEO -> DownloadTask.Stage.DOWNLOADING_AUDIO
+                vcodec == "none" -> DownloadTask.Stage.DOWNLOADING_AUDIO
+                else -> DownloadTask.Stage.DOWNLOADING_VIDEO
+            }
+
+            val doneBytes = finishedBytes + downloaded
+            // Until every part has reported its size, use the estimate shown before the download.
+            val known = partTotals.values.sum()
+            val overall = maxOf(known, choice.approxBytes, doneBytes)
+            val percent = if (overall > 0) (doneBytes * 100f / overall).coerceIn(0f, 100f) else 0f
+            return Snapshot(percent, doneBytes, overall, speed, eta, stage).also { last = it }
+        }
+
+        private fun snapshotFor(newStage: DownloadTask.Stage): Snapshot {
+            stage = newStage
+            val previous = last
+            val total = previous?.total ?: 0L
+            return Snapshot(100f, total, total, 0L, -1L, newStage).also { last = it }
         }
     }
 
@@ -212,22 +311,23 @@ class DownloadService : Service() {
         ServiceCompat.startForeground(this, NOTIFY_PROGRESS, notification, type)
     }
 
-    private fun progressNotification(title: String, progress: Int, indeterminate: Boolean) =
+    private fun progressNotification(title: String, progress: Int, indeterminate: Boolean, text: String? = null) =
         NotificationCompat.Builder(this, CHANNEL_PROGRESS)
             .setSmallIcon(R.drawable.ic_download)
             .setContentTitle(title)
-            .setContentText(if (indeterminate) getString(R.string.download_preparing) else "$progress%")
+            .setContentText(text ?: if (indeterminate) getString(R.string.download_preparing) else "$progress%")
             .setProgress(100, progress, indeterminate)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setContentIntent(openScreen())
             .build()
 
-    private fun notifyProgress(title: String, progress: Float) {
+    private fun notifyProgress(title: String, snapshot: ProgressTracker.Snapshot) {
         val now = SystemClock.elapsedRealtime()
         if (now - lastNotify < 700L) return // the system drops updates that come too fast
         lastNotify = now
-        post(NOTIFY_PROGRESS, progressNotification(title, progress.toInt(), progress <= 0f))
+        val text = DownloadText.progressLine(this, snapshot.downloaded, snapshot.total, snapshot.speed, snapshot.eta, snapshot.stage)
+        post(NOTIFY_PROGRESS, progressNotification(title, snapshot.percent.toInt(), snapshot.total <= 0L, text))
     }
 
     private fun notifyDone(task: DownloadTask, saved: Uri) {
@@ -279,6 +379,7 @@ class DownloadService : Service() {
 
     companion object {
         const val FOLDER = "LumoPlayer"
+        private const val PROGRESS_TAG = "LUMO|"
         private const val CHANNEL_PROGRESS = "downloads_progress"
         private const val CHANNEL_DONE = "downloads_done"
         private const val NOTIFY_PROGRESS = 4201

@@ -6,6 +6,7 @@ import androidx.core.content.ContextCompat
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import com.yausername.youtubedl_android.mapper.VideoFormat
 import com.yausername.youtubedl_android.mapper.VideoInfo
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -24,107 +25,293 @@ data class DownloadTask(
     val title: String,
     val thumbnail: String?,
     val choice: QualityChoice,
+    /** Extra yt-dlp options that made the link work when it was read (for example another YouTube client). */
+    val extraArgs: List<String> = emptyList(),
     val state: State = State.QUEUED,
+    /** 0..100 across all parts (video and audio are downloaded separately, then joined). */
     val progress: Float = 0f,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val speedBytesPerSec: Long = 0L,
     val etaSeconds: Long = -1L,
+    val stage: Stage = Stage.DOWNLOADING,
     val error: String? = null,
     /** Where the finished file was saved (content:// address). */
     val savedUri: String? = null,
 ) {
     enum class State { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
+    enum class Stage { DOWNLOADING_VIDEO, DOWNLOADING_AUDIO, DOWNLOADING, JOINING, CONVERTING, SAVING }
 }
 
-/** A quality the user can pick: best video, a maximum height, or audio only. */
+/** A quality the user can pick. */
 data class QualityChoice(
     val label: String,
+    /** What the file will be, shown as a small tag: MP4, M4A, MP3. */
+    val container: String,
     val height: Int,
-    val audioOnly: Boolean,
+    val kind: Kind,
     val approxBytes: Long,
 ) {
-    /** yt-dlp format selector for this choice. */
-    fun formatSelector(): String = when {
-        audioOnly -> "ba[ext=m4a]/ba"
-        height > 0 -> "bv*[height<=$height]+ba/b[height<=$height]/bv*+ba/b"
-        else -> "bv*+ba/b"
-    }
+    enum class Kind { VIDEO, AUDIO_M4A, AUDIO_MP3 }
 
-    companion object {
-        const val BEST = 0
+    val audioOnly: Boolean get() = kind != Kind.VIDEO
+
+    /** yt-dlp options for this choice. */
+    fun options(): List<String> = when (kind) {
+        // Prefer MP4/H.264 so the file plays everywhere; fall back to whatever is best.
+        Kind.VIDEO -> {
+            val h = if (height > 0) "[height<=$height]" else ""
+            listOf(
+                "-f", "bv*$h[ext=mp4]+ba[ext=m4a]/bv*$h+ba/b$h/bv*+ba/b",
+                "--merge-output-format", "mp4",
+            )
+        }
+        Kind.AUDIO_M4A -> listOf("-f", "ba[ext=m4a]/ba")
+        Kind.AUDIO_MP3 -> listOf("-f", "ba/b", "-x", "--audio-format", "mp3", "--audio-quality", "192K")
     }
 }
 
 /**
  * Wraps yt-dlp (bundled through the youtubedl-android library): reading a link's details,
- * keeping the download queue, and updating yt-dlp itself when sites change.
+ * keeping the download queue, and keeping yt-dlp itself up to date, because sites such as
+ * YouTube change often and an old yt-dlp is the usual cause of "Sign in to confirm you're
+ * not a bot" errors.
  */
 object DownloadEngine {
 
+    private const val PREFS = "downloader"
+    private const val KEY_LAST_UPDATE = "last_update"
+    private const val UPDATE_EVERY_MS = 24L * 60 * 60 * 1000
+    private const val RECENT_UPDATE_MS = 60L * 60 * 1000
+
+    /**
+     * Tried when YouTube asks to sign in: these YouTube apps' interfaces are often let through
+     * without a login. yt-dlp tries each in turn and uses the first that works.
+     */
+    val YOUTUBE_FALLBACK = listOf("--extractor-args", "youtube:player_client=tv_simply,android_vr,mweb,default")
+
     private val initLock = Mutex()
+    private val updateLock = Mutex()
     @Volatile private var ready = false
 
     private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
     val tasks: StateFlow<List<DownloadTask>> = _tasks.asStateFlow()
 
-    /** Unpacks Python, yt-dlp and FFmpeg on first use (takes a few seconds once). */
+    /** Shown on the download screen while the engine starts or updates itself. */
+    private val _status = MutableStateFlow<Status>(Status.Idle)
+    val status: StateFlow<Status> = _status.asStateFlow()
+
+    sealed class Status {
+        object Idle : Status()
+        object Starting : Status()
+        object Updating : Status()
+    }
+
+    /** Unpacks Python, yt-dlp and FFmpeg on first use, then updates yt-dlp if it is old. */
     suspend fun ensureReady(context: Context) {
-        if (ready) return
-        initLock.withLock {
-            if (ready) return
-            withContext(Dispatchers.IO) {
-                YoutubeDL.getInstance().init(context.applicationContext)
-                FFmpeg.getInstance().init(context.applicationContext)
+        if (!ready) {
+            initLock.withLock {
+                if (!ready) {
+                    _status.value = Status.Starting
+                    try {
+                        withContext(Dispatchers.IO) {
+                            YoutubeDL.getInstance().init(context.applicationContext)
+                            FFmpeg.getInstance().init(context.applicationContext)
+                        }
+                        ready = true
+                    } finally {
+                        _status.value = Status.Idle
+                    }
+                }
             }
-            ready = true
+        }
+        // The yt-dlp inside the app is as old as the app; replace it before first use, then daily.
+        if (System.currentTimeMillis() - lastUpdate(context) > UPDATE_EVERY_MS) {
+            try {
+                updateEngine(context)
+            } catch (e: Exception) {
+                // Offline or GitHub unreachable: carry on with the current version.
+            }
         }
     }
 
-    /** Reads the title, thumbnail and available qualities of a link. */
-    suspend fun fetchInfo(context: Context, url: String): VideoInfo {
+    private fun lastUpdate(context: Context): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_LAST_UPDATE, 0L)
+
+    /** Downloads the newest yt-dlp from GitHub. Returns its version, or null when already current. */
+    suspend fun updateEngine(context: Context): String? = updateLock.withLock {
+        if (!ready) ensureReady(context)
+        _status.value = Status.Updating
+        try {
+            withContext(Dispatchers.IO) {
+                // The nightly channel is what yt-dlp recommends for everyday use: YouTube fixes land there first.
+                val result = YoutubeDL.getInstance()
+                    .updateYoutubeDL(context.applicationContext, YoutubeDL.UpdateChannel.NIGHTLY)
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putLong(KEY_LAST_UPDATE, System.currentTimeMillis()).apply()
+                if (result == YoutubeDL.UpdateStatus.DONE) {
+                    YoutubeDL.getInstance().versionName(context.applicationContext)
+                } else {
+                    null
+                }
+            }
+        } finally {
+            _status.value = Status.Idle
+        }
+    }
+
+    fun engineVersion(context: Context): String? =
+        if (ready) YoutubeDL.getInstance().versionName(context.applicationContext) else null
+
+    /** True for the errors YouTube gives when it wants a login or thinks the request is automated. */
+    fun isSignInError(message: String?): Boolean {
+        val text = message.orEmpty()
+        return text.contains("Sign in to confirm", true) || text.contains("not a bot", true) ||
+            text.contains("--cookies", true) || text.contains("LOGIN_REQUIRED", true)
+    }
+
+    class FetchResult(val info: VideoInfo, val extraArgs: List<String>)
+
+    /**
+     * Reads the title, thumbnail and available qualities of a link. If YouTube asks to sign in,
+     * retries through other YouTube clients, and then once more after updating yt-dlp.
+     */
+    suspend fun fetchInfo(context: Context, url: String): FetchResult {
         ensureReady(context)
-        return withContext(Dispatchers.IO) {
-            val request = YoutubeDLRequest(url)
-            request.addOption("--no-playlist")
-            YoutubeDL.getInstance().getInfo(request)
+        val attempts = ArrayList<List<String>>()
+        attempts += emptyList<String>()
+        attempts += YOUTUBE_FALLBACK
+        var lastError: Exception? = null
+        for ((index, extra) in attempts.withIndex()) {
+            try {
+                return FetchResult(getInfo(url, extra), extra)
+            } catch (e: Exception) {
+                lastError = e
+                if (!isSignInError(e.message)) throw e
+                // Before the last attempt, make sure yt-dlp is the newest version.
+                if (index == attempts.size - 1) break
+            }
+        }
+        if (System.currentTimeMillis() - lastUpdate(context) > RECENT_UPDATE_MS) {
+            try {
+                updateEngine(context)
+                return FetchResult(getInfo(url, YOUTUBE_FALLBACK), YOUTUBE_FALLBACK)
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        throw lastError ?: IllegalStateException()
+    }
+
+    private suspend fun getInfo(url: String, extra: List<String>): VideoInfo = withContext(Dispatchers.IO) {
+        val request = YoutubeDLRequest(url)
+        request.addOption("--no-playlist")
+        addOptions(request, extra)
+        YoutubeDL.getInstance().getInfo(request)
+    }
+
+    internal fun addOptions(request: YoutubeDLRequest, options: List<String>) {
+        var i = 0
+        while (i < options.size) {
+            val option = options[i]
+            val next = options.getOrNull(i + 1)
+            if (next != null && !next.startsWith("-")) {
+                request.addOption(option, next)
+                i += 2
+            } else {
+                request.addOption(option)
+                i += 1
+            }
         }
     }
 
-    /** The qualities worth offering for this video, best first, with rough sizes when known. */
-    fun choicesFor(info: VideoInfo, bestLabel: String, audioLabel: String): List<QualityChoice> {
-        val formats = info.formats.orEmpty()
-        val videoFormats = formats.filter { it.height > 0 && it.vcodec != null && it.vcodec != "none" }
-        val audioFormats = formats.filter { (it.vcodec == null || it.vcodec == "none") && it.acodec != null && it.acodec != "none" }
-        fun size(f: com.yausername.youtubedl_android.mapper.VideoFormat) =
-            if (f.fileSize > 0) f.fileSize else f.fileSizeApproximate
-        val bestAudio = audioFormats.maxOfOrNull { size(it) } ?: 0L
+    // ---------------------------------------------------------------- qualities and sizes
 
-        val heights = videoFormats.map { it.height }.distinct().sortedDescending()
-        val standard = listOf(2160, 1440, 1080, 720, 480, 360)
-        val offered = standard.filter { h -> heights.any { it >= h - 20 && it <= h + 20 } }
-            .ifEmpty { heights.take(3) }
+    /** The qualities worth offering for this video, with sizes (exact when the site gives them). */
+    fun choicesFor(info: VideoInfo, labels: Labels): List<QualityChoice> {
+        val formats = info.formats.orEmpty()
+        val duration = info.duration.toLong()
+        fun isVideo(f: VideoFormat) = f.height > 0 && f.vcodec != null && f.vcodec != "none"
+        fun isAudio(f: VideoFormat) = (f.vcodec == null || f.vcodec == "none") && f.acodec != null && f.acodec != "none"
+        fun hasAudio(f: VideoFormat) = f.acodec != null && f.acodec != "none"
+        fun size(f: VideoFormat): Long = when {
+            f.fileSize > 0 -> f.fileSize
+            f.fileSizeApproximate > 0 -> f.fileSizeApproximate
+            f.tbr > 0 && duration > 0 -> f.tbr * 1000L / 8L * duration // bitrate × length
+            else -> 0L
+        }
+
+        val videos = formats.filter(::isVideo)
+        val audios = formats.filter(::isAudio)
+        // The audio track that gets joined with the video: prefer M4A, as the format selector does.
+        val audio = audios.filter { it.ext == "m4a" }.maxByOrNull { it.abr }
+            ?: audios.maxByOrNull { it.abr }
+        val audioBytes = audio?.let(::size) ?: 0L
+
+        /** Size of what the selector will download for this height: MP4 video + M4A audio. */
+        fun videoBytes(maxHeight: Int): Long {
+            val fitting = videos.filter { maxHeight <= 0 || it.height <= maxHeight + 20 }
+            val best = fitting.filter { it.ext == "mp4" }.maxWithOrNull(compareBy({ it.height }, { it.tbr }))
+                ?: fitting.maxWithOrNull(compareBy({ it.height }, { it.tbr }))
+                ?: return 0L
+            val v = size(best)
+            if (v <= 0L) return 0L
+            return if (hasAudio(best)) v else v + audioBytes
+        }
+
+        val heights = videos.map { it.height }.distinct()
+        val standard = listOf(2160, 1440, 1080, 720, 480, 360, 240, 144)
+        val offered = standard.filter { h -> heights.any { it in (h - 20)..(h + 20) } }
+            .ifEmpty { heights.sortedDescending().take(3) }
 
         val out = ArrayList<QualityChoice>()
-        val maxVideo = videoFormats.maxOfOrNull { size(it) } ?: 0L
-        out += QualityChoice(bestLabel, QualityChoice.BEST, false, if (maxVideo > 0) maxVideo + bestAudio else 0L)
-        for (h in offered) {
-            val atHeight = videoFormats.filter { it.height in (h - 20)..(h + 20) }.maxOfOrNull { size(it) } ?: 0L
-            val label = if (h >= 2160) "4K" else "${h}p"
-            out += QualityChoice(label, h, false, if (atHeight > 0) atHeight + bestAudio else 0L)
+        if (videos.isEmpty() && formats.isNotEmpty()) {
+            // Some sites (e.g. Instagram posts) list only combined files without heights.
+            out += QualityChoice(labels.best, "MP4", 0, QualityChoice.Kind.VIDEO, formats.maxOfOrNull(::size) ?: 0L)
+        } else {
+            out += QualityChoice(labels.best, "MP4", 0, QualityChoice.Kind.VIDEO, videoBytes(0))
+            for (h in offered) {
+                val label = when {
+                    h >= 2160 -> "4K"
+                    h >= 1440 -> "2K"
+                    else -> "${h}p"
+                }
+                out += QualityChoice(label, "MP4", h, QualityChoice.Kind.VIDEO, videoBytes(h))
+            }
         }
-        if (audioFormats.isNotEmpty() || formats.isEmpty()) {
-            out += QualityChoice(audioLabel, 0, true, bestAudio)
+        if (audios.isNotEmpty() || formats.isEmpty()) {
+            out += QualityChoice(labels.audioM4a, "M4A", 0, QualityChoice.Kind.AUDIO_M4A, audioBytes)
+            val mp3Bytes = if (duration > 0) 192_000L / 8L * duration else 0L
+            out += QualityChoice(labels.audioMp3, "MP3", 0, QualityChoice.Kind.AUDIO_MP3, mp3Bytes)
         }
         return out
     }
 
+    class Labels(val best: String, val audioM4a: String, val audioMp3: String)
+
+    // ---------------------------------------------------------------- queue
+
     /** Adds a download to the queue and makes sure the background service is running. */
-    fun enqueue(context: Context, url: String, title: String, thumbnail: String?, choice: QualityChoice) {
-        val task = DownloadTask(UUID.randomUUID().toString(), url, title, thumbnail, choice)
+    fun enqueue(
+        context: Context,
+        url: String,
+        title: String,
+        thumbnail: String?,
+        choice: QualityChoice,
+        extraArgs: List<String>,
+    ) {
+        val task = DownloadTask(UUID.randomUUID().toString(), url, title, thumbnail, choice, extraArgs)
         _tasks.update { listOf(task) + it }
         ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
     }
 
     fun retry(context: Context, id: String) {
-        update(id) { it.copy(state = DownloadTask.State.QUEUED, progress = 0f, error = null, etaSeconds = -1L) }
+        update(id) {
+            it.copy(
+                state = DownloadTask.State.QUEUED, progress = 0f, error = null, etaSeconds = -1L,
+                downloadedBytes = 0L, totalBytes = 0L, speedBytesPerSec = 0L,
+            )
+        }
         ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
     }
 
@@ -152,16 +339,4 @@ object DownloadEngine {
     internal fun update(id: String, change: (DownloadTask) -> DownloadTask) {
         _tasks.update { list -> list.map { if (it.id == id) change(it) else it } }
     }
-
-    /** Downloads the newest yt-dlp from GitHub. Returns its version, or null when already current. */
-    suspend fun updateEngine(context: Context): String? {
-        ensureReady(context)
-        return withContext(Dispatchers.IO) {
-            val status = YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext, YoutubeDL.UpdateChannel.STABLE)
-            if (status == YoutubeDL.UpdateStatus.DONE) YoutubeDL.getInstance().versionName(context.applicationContext) else null
-        }
-    }
-
-    fun engineVersion(context: Context): String? =
-        if (ready) YoutubeDL.getInstance().versionName(context.applicationContext) else null
 }

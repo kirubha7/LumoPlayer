@@ -35,11 +35,16 @@ can't play a file.
 - Download button in the top bar, or **Share → Download with Lumo Player** from another app
 - Paste a link from YouTube, Instagram, Facebook, X (Twitter) and the many other sites
   [yt-dlp](https://github.com/yt-dlp/yt-dlp) supports
-- Preview with title, thumbnail and length; choose best quality, 4K–360p, or audio only (M4A),
-  with approximate sizes
-- Downloads run in the background with a progress notification, one at a time; cancel or retry
+- Preview with title, thumbnail and length; choose best quality, 4K–144p, original-quality audio
+  (M4A) or MP3, each with its file type and size
+- Live progress while downloading: "3.1 MB of 23.9 MB • 1.2 MB/s • 0:16 left", showing whether the
+  video or audio part is downloading, then joining / converting / saving; also in the notification
+- Downloads run in the background one at a time; cancel or retry
 - Videos are saved to Movies/LumoPlayer (and appear in the library), audio to Music/LumoPlayer
-- **Update downloader** in the menu fetches the newest yt-dlp when a site changes
+- yt-dlp updates itself to the newest nightly build before first use and then daily, because an
+  outdated yt-dlp is the usual cause of YouTube's "Sign in to confirm you're not a bot". If YouTube
+  still asks, the app retries through other YouTube clients (tv_simply, android_vr, mweb).
+  **Update downloader** in the menu forces an update
 - Private posts and posts that need a login can't be downloaded. Only download videos you own or
   have permission to save: YouTube's terms forbid downloading outside its app, which is also why
   this feature keeps the app off Google Play

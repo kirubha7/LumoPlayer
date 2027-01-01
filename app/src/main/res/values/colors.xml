@@ -21,4 +21,6 @@
     <color name="series_5">#9A6CE8</color>
     <color name="series_6">#2BB5C4</color>
     <color name="series_others">#8A8F98</color>
+    <color name="type_tag">#F29A1F</color>
+    <color name="type_tag_audio">#2EAD6B</color>
 </resources>
