@@ -60,5 +60,7 @@
 
 </LinearLayout>
 
+    <include layout="@layout/view_cast_bar" />
+
     <include layout="@layout/view_bottom_tabs" />
 </FrameLayout>

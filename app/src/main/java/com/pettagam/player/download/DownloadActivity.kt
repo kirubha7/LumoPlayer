@@ -121,6 +121,22 @@ class DownloadActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.downloadButton).setOnClickListener { startDownload() }
         findViewById<Button>(R.id.clearButton).setOnClickListener { DownloadEngine.clearFinished() }
+        findViewById<Button>(R.id.pauseAllButton).setOnClickListener {
+            val tasks = DownloadEngine.tasks.value
+            val anyGoing = tasks.any { it.state == DownloadTask.State.RUNNING || it.state == DownloadTask.State.QUEUED }
+            if (anyGoing) DownloadEngine.pauseAll() else DownloadEngine.resumeAll(this)
+        }
+        findViewById<View>(R.id.clipUse).setOnClickListener {
+            val link = shownClip ?: return@setOnClickListener
+            rememberClip(link)
+            findViewById<View>(R.id.clipBanner).visibility = View.GONE
+            urlInput.setText(link)
+            fetch()
+        }
+        findViewById<View>(R.id.clipDismiss).setOnClickListener {
+            shownClip?.let(::rememberClip)
+            findViewById<View>(R.id.clipBanner).visibility = View.GONE
+        }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -172,6 +188,44 @@ class DownloadActivity : AppCompatActivity() {
 
     private fun extractUrl(text: String): String? =
         URL_PATTERN.find(text)?.value?.trimEnd('.', ',', ')', '!', '?')
+
+    // ---------------------------------------------------------------- copied link
+
+    /** The link shown in the banner, if any. */
+    private var shownClip: String? = null
+
+    /** Android only lets an app read the clipboard while its window has focus. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) offerCopiedLink()
+    }
+
+    /** Offers a link waiting on the clipboard, once per link, unless it's already in the box. */
+    private fun offerCopiedLink() {
+        val banner = findViewById<View>(R.id.clipBanner)
+        val link = try {
+            val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+            val text = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+            text?.let(::extractUrl)
+        } catch (_: Exception) {
+            null
+        }
+        val prefs = getSharedPreferences("downloader", MODE_PRIVATE)
+        val show = link != null && link != prefs.getString(KEY_LAST_CLIP, null) &&
+            link != urlInput.text?.toString()?.trim()
+        if (show) {
+            shownClip = link
+            findViewById<TextView>(R.id.clipLink).text = link!!.removePrefix("https://").removePrefix("http://")
+            banner.visibility = View.VISIBLE
+        } else if (shownClip != link) {
+            banner.visibility = View.GONE
+        }
+    }
+
+    private fun rememberClip(link: String) {
+        getSharedPreferences("downloader", MODE_PRIVATE).edit().putString(KEY_LAST_CLIP, link).apply()
+        shownClip = null
+    }
 
     private fun updateUrlEndIcon() {
         val empty = urlInput.text.isNullOrEmpty()
@@ -459,6 +513,13 @@ class DownloadActivity : AppCompatActivity() {
 
     private fun showTasks(tasks: List<DownloadTask>) {
         downloadsHeader.visibility = if (tasks.isEmpty()) View.GONE else View.VISIBLE
+        // "Pause all" while anything is going; "Resume all" when only paused ones are left.
+        val going = tasks.any { it.state == DownloadTask.State.RUNNING || it.state == DownloadTask.State.QUEUED }
+        val anyPaused = tasks.any { it.state == DownloadTask.State.PAUSED }
+        findViewById<Button>(R.id.pauseAllButton).apply {
+            visibility = if (going || anyPaused) View.VISIBLE else View.GONE
+            setText(if (going) R.string.download_pause_all else R.string.download_resume_all)
+        }
         val ids = tasks.map { it.id }
         if (ids != taskRows.keys.toList()) {
             // Downloads were added or removed: rebuild the list once.
@@ -506,7 +567,8 @@ class DownloadActivity : AppCompatActivity() {
         val info = row.findViewById<ImageButton>(R.id.dlInfo)
         val status = row.findViewById<TextView>(R.id.dlStatus)
         val action = row.findViewById<ImageButton>(R.id.dlAction)
-        val active = task.state == DownloadTask.State.QUEUED || task.state == DownloadTask.State.RUNNING
+        val paused = task.state == DownloadTask.State.PAUSED
+        val active = task.state == DownloadTask.State.QUEUED || task.state == DownloadTask.State.RUNNING || paused
         val afterDownload = task.stage == DownloadTask.Stage.JOINING || task.stage == DownloadTask.Stage.CONVERTING ||
             task.stage == DownloadTask.Stage.SAVING
         val withParts = task.state == DownloadTask.State.RUNNING && task.parts.size > 1 && !afterDownload
@@ -516,8 +578,11 @@ class DownloadActivity : AppCompatActivity() {
         partsBar.visibility = if (withParts) View.VISIBLE else View.GONE
         bar.visibility = if (active && !withParts) View.VISIBLE else View.GONE
         if (withParts) partsBar.set(task.parts)
-        val waiting = !known
+        // Paused or held for Wi-Fi: the bar stands still at what has been fetched.
+        val held = paused || (task.state == DownloadTask.State.QUEUED && task.waitingForWifi)
+        val waiting = !known && !held
         if (bar.isIndeterminate != waiting) bar.isIndeterminate = waiting
+        if (held) bar.setProgress((task.progress * 10f).toInt(), false)
         if (!waiting) bar.setProgress((task.progress * 10f).toInt(), true)
 
         // 45%                158 MB of 352 MB
@@ -535,7 +600,19 @@ class DownloadActivity : AppCompatActivity() {
 
         val quality = task.choice.label
         status.text = when (task.state) {
-            DownloadTask.State.QUEUED -> getString(R.string.download_state_queued, quality)
+            DownloadTask.State.QUEUED -> if (task.waitingForWifi) {
+                getString(R.string.download_waiting_wifi_size, quality)
+            } else {
+                getString(R.string.download_state_queued, quality)
+            }
+            DownloadTask.State.PAUSED -> if (task.totalBytes > 0L) {
+                getString(
+                    R.string.download_paused_size,
+                    DownloadText.size(this, task.downloadedBytes), DownloadText.size(this, task.totalBytes),
+                )
+            } else {
+                getString(R.string.download_paused)
+            }
             DownloadTask.State.RUNNING -> if (known) {
                 DownloadText.detailLine(this, task.speedBytesPerSec, task.etaSeconds, task.stage, task.parts.size)
             } else {
@@ -553,7 +630,24 @@ class DownloadActivity : AppCompatActivity() {
 
         row.setOnClickListener(null)
         when (task.state) {
-            DownloadTask.State.QUEUED, DownloadTask.State.RUNNING -> {
+            DownloadTask.State.RUNNING -> {
+                // While joining or saving there is nothing left to pause.
+                if (afterDownload) {
+                    action.setImageResource(R.drawable.ic_close)
+                    action.contentDescription = getString(R.string.cancel_download)
+                    action.setOnClickListener { confirmCancel(task) }
+                } else {
+                    action.setImageResource(R.drawable.ic_pause)
+                    action.contentDescription = getString(R.string.download_pause)
+                    action.setOnClickListener { DownloadEngine.pause(task.id) }
+                }
+            }
+            DownloadTask.State.PAUSED -> {
+                action.setImageResource(R.drawable.ic_play_arrow)
+                action.contentDescription = getString(R.string.download_resume)
+                action.setOnClickListener { DownloadEngine.resume(this, task.id) }
+            }
+            DownloadTask.State.QUEUED -> {
                 action.setImageResource(R.drawable.ic_close)
                 action.contentDescription = getString(R.string.cancel_download)
                 action.setOnClickListener { DownloadEngine.cancel(task.id) }
@@ -571,10 +665,20 @@ class DownloadActivity : AppCompatActivity() {
                 action.setOnClickListener { DownloadEngine.retry(this, task.id) }
             }
         }
+        // Long-press: cancel a download that is still going, or remove a finished one from the list.
         row.setOnLongClickListener {
-            if (!active) DownloadEngine.remove(task.id)
+            if (active) confirmCancel(task) else DownloadEngine.remove(task.id)
             true
         }
+    }
+
+    private fun confirmCancel(task: DownloadTask) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.download_cancel_title)
+            .setMessage(task.title)
+            .setNegativeButton(R.string.download_cancel_keep, null)
+            .setPositiveButton(R.string.cancel_download) { _, _ -> DownloadEngine.cancel(task.id) }
+            .show()
     }
 
     private fun play(task: DownloadTask) {
@@ -595,12 +699,19 @@ class DownloadActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.download, menu)
+        menu.findItem(R.id.action_wifi_only)?.isChecked = DownloadEngine.wifiOnly(this)
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.action_update_engine -> updateEngine()
+            R.id.action_wifi_only -> {
+                val on = !item.isChecked
+                item.isChecked = on
+                DownloadEngine.setWifiOnly(this, on)
+                toast(getString(if (on) R.string.download_wifi_only_on else R.string.download_wifi_only_off))
+            }
             R.id.action_open_folder -> {
                 startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 finish()
@@ -650,5 +761,6 @@ class DownloadActivity : AppCompatActivity() {
 
     private companion object {
         val URL_PATTERN = Regex("""https?://[^\s"'<>]+""")
+        const val KEY_LAST_CLIP = "last_clip"
     }
 }

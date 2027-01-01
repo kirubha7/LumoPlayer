@@ -58,6 +58,12 @@
                 android:textSize="16sp" />
 
             <ImageButton
+                android:id="@+id/btnCast"
+                style="@style/PlayerButton"
+                android:contentDescription="@string/cast_button"
+                android:src="@drawable/ic_cast" />
+
+            <ImageButton
                 android:id="@+id/btnSubtitle"
                 style="@style/PlayerButton"
                 android:contentDescription="@string/subtitles"
@@ -257,5 +263,7 @@
         android:textSize="18sp"
         android:textStyle="bold"
         android:visibility="gone" />
+
+    <include layout="@layout/view_cast_remote" />
 
 </FrameLayout>

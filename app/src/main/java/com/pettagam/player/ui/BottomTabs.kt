@@ -37,6 +37,7 @@ class BottomTabs @JvmOverloads constructor(context: Context, attrs: AttributeSet
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
+        clipChildren = false
         for (tab in Tab.entries) addCell(tab)
         select(Tab.HOME, animate = false)
     }
@@ -66,7 +67,7 @@ class BottomTabs @JvmOverloads constructor(context: Context, attrs: AttributeSet
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         iconBox.addView(badge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, dp(16), Gravity.TOP or Gravity.END).apply {
-            topMargin = -dp(2)
+            topMargin = -dp(5)
             marginEnd = -dp(8)
         })
         iconBox.clipChildren = false
@@ -79,8 +80,12 @@ class BottomTabs @JvmOverloads constructor(context: Context, attrs: AttributeSet
             maxLines = 1
         }
         pill.addView(label, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
+        // The badge sticks out past the icon; without these it is cut off at the pill's padding
+        // whenever the tab isn't selected (the pill is then only as wide as the icon).
         pill.clipChildren = false
+        pill.clipToPadding = false
         root.clipChildren = false
+        root.clipToPadding = false
         root.addView(pill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, dp(42), Gravity.CENTER))
         root.contentDescription = context.getString(tab.label)
         root.isClickable = true

@@ -33,6 +33,13 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.pettagam.player.cast.CastDevice
+import com.pettagam.player.cast.CastManager
+import com.pettagam.player.cast.CastSheet
+import com.pettagam.player.cast.CastThumbs
+import kotlinx.coroutines.launch
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -190,17 +197,21 @@ class PlayerActivity : AppCompatActivity() {
 
         setUpButtons()
         setUpGestures()
+        setUpCast()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (locked) showUnlockButton() else finish()
+                if (locked && !remoteShown) showUnlockButton() else finish()
             }
         })
     }
 
     override fun onStart() {
         super.onStart()
-        if (queue.isNotEmpty()) initPlayer()
+        // While a TV is playing, this screen is its remote; the phone's own player stays off.
+        if (queue.isNotEmpty()) {
+            if (CastManager.isCasting) enterRemote() else initPlayer()
+        }
     }
 
     override fun onResume() {
@@ -230,7 +241,9 @@ class PlayerActivity : AppCompatActivity() {
         setIntent(intent)
         releasePlayer()
         if (!loadQueue(intent, null)) return
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) initPlayer()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            if (CastManager.isCasting) enterRemote() else initPlayer()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -305,7 +318,12 @@ class PlayerActivity : AppCompatActivity() {
     /** Works out what to play from the launching intent. Returns false if there is nothing. */
     private fun loadQueue(intent: Intent, savedState: Bundle?): Boolean {
         val fromLibrary = intent.getBooleanExtra(EXTRA_FROM_LIBRARY, false)
-        if (fromLibrary && PlayQueue.items.isNotEmpty()) {
+        val casting = CastManager.state.value?.item
+        if (intent.getBooleanExtra(EXTRA_CAST_REMOTE, false) && casting != null) {
+            // Opened from the mini controller or the notification: show the remote for the TV's video.
+            queue = listOf(casting)
+            startIndex = 0
+        } else if (fromLibrary && PlayQueue.items.isNotEmpty()) {
             queue = PlayQueue.items
             startIndex = PlayQueue.startIndex
         } else {
@@ -328,6 +346,161 @@ class PlayerActivity : AppCompatActivity() {
         currentKey = null
         clearAbRepeat()
         return true
+    }
+
+    // ================================================================ casting to a TV
+
+    private var remoteShown = false
+    private var remoteSeeking = false
+    private var lastTvPositionMs = 0L
+    private var lastTvDurationMs = 0L
+    private val castRemote: View by lazy { findViewById(R.id.castRemote) }
+
+    private fun setUpCast() {
+        findViewById<View>(R.id.btnCast).setOnClickListener {
+            CastSheet.show(this) { device -> startCast(device) }
+        }
+        findViewById<View>(R.id.castPosterFrame).clipToOutline = true
+        findViewById<View>(R.id.castBack).setOnClickListener { finish() }
+        findViewById<View>(R.id.castDevices).setOnClickListener {
+            CastSheet.show(this) { device ->
+                val item = CastManager.state.value?.item ?: queue.getOrNull(startIndex) ?: return@show
+                CastManager.start(this, device, item, lastTvPositionMs)
+            }
+        }
+        findViewById<View>(R.id.castPlayPause).setOnClickListener { CastManager.togglePlay() }
+        findViewById<View>(R.id.castReplay).setOnClickListener { CastManager.seekBy(-SEEK_STEP_MS) }
+        findViewById<View>(R.id.castForward).setOnClickListener { CastManager.seekBy(SEEK_STEP_MS) }
+        findViewById<View>(R.id.castStop).setOnClickListener { CastManager.stop() } // the collector below returns to the phone
+        findViewById<View>(R.id.castVolume).setOnClickListener { showCastVolume() }
+        findViewById<SeekBar>(R.id.castSeek).setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser && lastTvDurationMs > 0) {
+                    findViewById<TextView>(R.id.castPosition).text = formatDuration(lastTvDurationMs * progress / 1000L)
+                }
+            }
+
+            override fun onStartTrackingTouch(bar: SeekBar) {
+                remoteSeeking = true
+            }
+
+            override fun onStopTrackingTouch(bar: SeekBar) {
+                remoteSeeking = false
+                if (lastTvDurationMs > 0) CastManager.seekTo(lastTvDurationMs * bar.progress / 1000L)
+            }
+        })
+        // Keep the remote clear of the camera cut-out and status bar area.
+        ViewCompat.setOnApplyWindowInsetsListener(castRemote) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                CastManager.state.collect { cast ->
+                    if (cast == null) {
+                        if (remoteShown) leaveRemote()
+                    } else if (remoteShown) {
+                        bindRemote(cast)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Sends the video on screen to [device], from where the phone had got to. */
+    private fun startCast(device: CastDevice) {
+        val p = player
+        val index = p?.currentMediaItemIndex ?: startIndex
+        val item = queue.getOrNull(index) ?: return
+        val position = p?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        releasePlayer()
+        startIndex = index
+        lastTvPositionMs = position
+        CastManager.start(this, device, item, position)
+        showRemote()
+    }
+
+    /** Opening a video while a TV is casting plays it on the TV. */
+    private fun enterRemote() {
+        val cast = CastManager.state.value ?: return
+        val item = queue.getOrNull(startIndex) ?: return
+        releasePlayer()
+        if (cast.item.uri != item.uri) {
+            CastManager.load(this, item, Prefs.position(this, item.uri.toString()))
+            Prefs.markPlayed(this, item.uri.toString())
+        }
+        showRemote()
+    }
+
+    private fun showRemote() {
+        remoteShown = true
+        handler.removeCallbacks(progressTick)
+        castRemote.visibility = View.VISIBLE
+        CastManager.state.value?.let(::bindRemote)
+    }
+
+    private fun bindRemote(cast: CastManager.Cast) {
+        findViewById<TextView>(R.id.castTitle).text = cast.item.title
+        findViewById<TextView>(R.id.castDeviceName).text = cast.device.name
+        CastThumbs.load(lifecycleScope, findViewById(R.id.castPoster), cast.item.uri)
+        val message = findViewById<TextView>(R.id.castMessage)
+        val text = cast.error ?: if (cast.starting) getString(R.string.cast_connecting, cast.device.name) else null
+        message.text = text
+        message.visibility = if (text == null) View.GONE else View.VISIBLE
+
+        val status = cast.status
+        val busy = cast.starting || status == null || status.buffering
+        findViewById<View>(R.id.castBusy).visibility = if (busy && cast.error == null) View.VISIBLE else View.GONE
+        val playing = status?.playing == true
+        findViewById<ImageButton>(R.id.castPlayPause).apply {
+            setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play_arrow)
+            contentDescription = getString(if (playing) R.string.pause else R.string.play)
+        }
+        if (status != null) {
+            lastTvPositionMs = status.positionMs
+            if (status.durationMs > 0) lastTvDurationMs = status.durationMs
+            if (!remoteSeeking) {
+                findViewById<SeekBar>(R.id.castSeek).progress =
+                    if (lastTvDurationMs > 0) (status.positionMs * 1000L / lastTvDurationMs).toInt().coerceIn(0, 1000) else 0
+                findViewById<TextView>(R.id.castPosition).text = formatDuration(status.positionMs)
+            }
+            findViewById<TextView>(R.id.castDuration).text = if (lastTvDurationMs > 0) formatDuration(lastTvDurationMs) else ""
+            // Remember the TV's position, so the video resumes from there later.
+            if (status.positionMs > 0) {
+                Prefs.savePosition(this, cast.item.uri.toString(), status.positionMs, lastTvDurationMs)
+            }
+        }
+    }
+
+    /** Casting ended: carry on here, paused, from where the TV stopped. */
+    private fun leaveRemote() {
+        remoteShown = false
+        castRemote.visibility = View.GONE
+        startPositionMs = lastTvPositionMs
+        playWhenReady = false
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) initPlayer()
+    }
+
+    private fun showCastVolume() {
+        val bar = SeekBar(this).apply {
+            max = 100
+            progress = ((CastManager.state.value?.status?.volume ?: 0.5f) * 100).toInt()
+            val pad = (24 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad / 2)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(b: SeekBar, progress: Int, fromUser: Boolean) = Unit
+                override fun onStartTrackingTouch(b: SeekBar) = Unit
+                override fun onStopTrackingTouch(b: SeekBar) {
+                    CastManager.setVolume(b.progress / 100f)
+                }
+            })
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.cast_volume)
+            .setView(bar)
+            .setPositiveButton(R.string.close, null)
+            .show()
     }
 
     private fun setUpButtons() {
@@ -1314,7 +1487,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         // Before Android 12 there is no auto-enter flag, so do it by hand.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && !remoteShown &&
             pipSupported && Prefs.autoPip(this) && player?.isPlaying == true && !locked
         ) {
             enterPip()
@@ -1360,6 +1533,8 @@ class PlayerActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_FROM_LIBRARY = "com.pettagam.player.FROM_LIBRARY"
+        /** Open as the remote for the video that is casting. */
+        const val EXTRA_CAST_REMOTE = "com.pettagam.player.CAST_REMOTE"
 
         private const val STATE_INDEX = "index"
         private const val STATE_POSITION = "position"

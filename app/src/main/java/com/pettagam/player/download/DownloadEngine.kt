@@ -50,8 +50,10 @@ data class DownloadTask(
     val plannedFiles: List<Long> = emptyList(),
     /** Which of those files is downloading now (0 = first). */
     val fileIndex: Int = 0,
+    /** Queued, but held back because "Download on Wi-Fi only" is on and the phone isn't on Wi-Fi. */
+    val waitingForWifi: Boolean = false,
 ) {
-    enum class State { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
+    enum class State { QUEUED, RUNNING, PAUSED, DONE, FAILED, CANCELLED }
     enum class Stage { DOWNLOADING_VIDEO, DOWNLOADING_AUDIO, DOWNLOADING, JOINING, CONVERTING, SAVING }
 }
 
@@ -102,6 +104,7 @@ object DownloadEngine {
 
     private const val PREFS = "downloader"
     private const val MB = 1_000_000L
+    private const val KEY_WIFI_ONLY = "wifi_only"
     private const val KEY_LAST_UPDATE = "last_update"
     private const val UPDATE_EVERY_MS = 24L * 60 * 60 * 1000
     private const val RECENT_UPDATE_MS = 60L * 60 * 1000
@@ -501,10 +504,95 @@ object DownloadEngine {
 
     fun cancel(id: String) {
         val task = _tasks.value.firstOrNull { it.id == id } ?: return
-        if (task.state == DownloadTask.State.RUNNING) {
-            YoutubeDL.getInstance().destroyProcessById(id)
+        if (task.state == DownloadTask.State.RUNNING) stopProcess(id)
+        update(id) { it.copy(state = DownloadTask.State.CANCELLED, waitingForWifi = false) }
+    }
+
+    /** Why a running download was stopped on purpose, so the service keeps its partial file. */
+    enum class Interruption { PAUSE, WIFI }
+
+    private val interruptions = java.util.concurrent.ConcurrentHashMap<String, Interruption>()
+
+    internal fun takeInterruption(id: String): Interruption? = interruptions.remove(id)
+
+    /** Pauses a download; what it has fetched so far is kept and Resume carries on from there. */
+    fun pause(id: String) {
+        val task = _tasks.value.firstOrNull { it.id == id } ?: return
+        when (task.state) {
+            DownloadTask.State.RUNNING -> {
+                interruptions[id] = Interruption.PAUSE
+                stopProcess(id)
+                update(id) { it.copy(state = DownloadTask.State.PAUSED, speedBytesPerSec = 0L, etaSeconds = -1L) }
+            }
+            DownloadTask.State.QUEUED -> update(id) { it.copy(state = DownloadTask.State.PAUSED, waitingForWifi = false) }
+            else -> Unit
         }
-        update(id) { it.copy(state = DownloadTask.State.CANCELLED) }
+    }
+
+    fun resume(context: Context, id: String) {
+        update(id) { if (it.state == DownloadTask.State.PAUSED) it.copy(state = DownloadTask.State.QUEUED) else it }
+        ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
+    }
+
+    fun pauseAll() {
+        _tasks.value.filter { it.state == DownloadTask.State.RUNNING || it.state == DownloadTask.State.QUEUED }
+            .forEach { pause(it.id) }
+    }
+
+    fun resumeAll(context: Context) {
+        _tasks.update { list -> list.map { if (it.state == DownloadTask.State.PAUSED) it.copy(state = DownloadTask.State.QUEUED) else it } }
+        ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
+    }
+
+    /** The phone left Wi-Fi while "Wi-Fi only" is on: stop, keep the partial file, and wait. */
+    internal fun interruptForWifi(id: String) {
+        interruptions[id] = Interruption.WIFI
+        stopProcess(id)
+    }
+
+    /**
+     * Stops yt-dlp for [id], and aria2c with it. Ending yt-dlp alone leaves its aria2c helper
+     * running in the background (still downloading), so any aria2c of ours is ended too; downloads
+     * run one at a time, so it can only belong to this download.
+     */
+    private fun stopProcess(id: String) {
+        YoutubeDL.getInstance().destroyProcessById(id)
+        Thread {
+            try {
+                Thread.sleep(300)
+                killHelpers()
+            } catch (_: Exception) {
+            }
+        }.start()
+    }
+
+    internal fun killHelpers() {
+        val me = android.os.Process.myPid()
+        java.io.File("/proc").listFiles { f -> f.isDirectory && f.name.all(Char::isDigit) }?.forEach { dir ->
+            try {
+                val pid = dir.name.toInt()
+                if (pid != me && java.io.File(dir, "cmdline").readText().contains("libaria2c.so")) {
+                    android.os.Process.killProcess(pid)
+                }
+            } catch (_: Exception) {
+                // Not ours, or already gone.
+            }
+        }
+    }
+
+    fun wifiOnly(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_WIFI_ONLY, false)
+
+    fun setWifiOnly(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_WIFI_ONLY, on).apply()
+    }
+
+    /** True on Wi-Fi or Ethernet (anything that isn't mobile data). */
+    fun onWifi(context: Context): Boolean {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+        return caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 
     fun remove(id: String) {
@@ -513,7 +601,10 @@ object DownloadEngine {
 
     fun clearFinished() {
         _tasks.update { list ->
-            list.filter { it.state == DownloadTask.State.QUEUED || it.state == DownloadTask.State.RUNNING }
+            list.filter {
+                it.state == DownloadTask.State.QUEUED || it.state == DownloadTask.State.RUNNING ||
+                    it.state == DownloadTask.State.PAUSED
+            }
         }
     }
 

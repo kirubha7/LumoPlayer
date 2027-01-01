@@ -67,8 +67,18 @@ class DownloadService : Service() {
     private suspend fun runQueue() {
         try {
             DownloadEngine.ensureReady(this)
+            DownloadEngine.killHelpers() // nothing of ours should still be downloading
+            cleanWorkDirs()
             while (true) {
                 val task = DownloadEngine.nextQueued() ?: break
+                // "Download on Wi-Fi only": hold the queue until the phone is back on Wi-Fi.
+                if (DownloadEngine.wifiOnly(this) && !DownloadEngine.onWifi(this)) {
+                    markWaitingForWifi(true)
+                    post(NOTIFY_PROGRESS, progressNotification(task.title, 0, true, getString(R.string.download_waiting_wifi)))
+                    kotlinx.coroutines.delay(2000L)
+                    continue
+                }
+                markWaitingForWifi(false)
                 runTask(task)
             }
         } catch (e: Exception) {
@@ -87,9 +97,37 @@ class DownloadService : Service() {
         }
     }
 
+    private fun markWaitingForWifi(waiting: Boolean) {
+        for (t in DownloadEngine.tasks.value) {
+            if (t.state == DownloadTask.State.QUEUED && t.waitingForWifi != waiting) {
+                DownloadEngine.update(t.id) { it.copy(waitingForWifi = waiting) }
+            }
+        }
+    }
+
+    /** Removes leftovers of downloads that were cancelled or removed while paused. */
+    private fun cleanWorkDirs() {
+        val keep = DownloadEngine.tasks.value.filter {
+            it.state == DownloadTask.State.PAUSED || it.state == DownloadTask.State.QUEUED || it.state == DownloadTask.State.RUNNING
+        }.mapTo(HashSet()) { it.id }
+        File(cacheDir, "downloads").listFiles()?.forEach { if (it.name !in keep) it.deleteRecursively() }
+    }
+
     private fun runTask(task: DownloadTask) {
-        DownloadEngine.update(task.id) { it.copy(state = DownloadTask.State.RUNNING, progress = 0f) }
+        // A resumed download keeps its numbers until fresh ones arrive.
+        DownloadEngine.update(task.id) { it.copy(state = DownloadTask.State.RUNNING, waitingForWifi = false) }
         val workDir = File(cacheDir, "downloads/${task.id}")
+        var keepFiles = false
+        // "Wi-Fi only": if the phone drops to mobile data mid-download, stop and wait for Wi-Fi.
+        val wifiWatch = scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(2000L)
+                if (DownloadEngine.wifiOnly(this@DownloadService) && !DownloadEngine.onWifi(this@DownloadService)) {
+                    DownloadEngine.interruptForWifi(task.id)
+                    break
+                }
+            }
+        }
         try {
             try {
                 download(task, task.extraArgs, workDir)
@@ -116,17 +154,41 @@ class DownloadService : Service() {
             }
             notifyDone(task, saved)
         } catch (e: YoutubeDL.CanceledException) {
-            DownloadEngine.update(task.id) { it.copy(state = DownloadTask.State.CANCELLED) }
+            when (DownloadEngine.takeInterruption(task.id)) {
+                DownloadEngine.Interruption.PAUSE -> {
+                    keepFiles = true
+                    DownloadEngine.update(task.id) { it.copy(state = DownloadTask.State.PAUSED, speedBytesPerSec = 0L, etaSeconds = -1L) }
+                }
+                DownloadEngine.Interruption.WIFI -> {
+                    keepFiles = true
+                    DownloadEngine.update(task.id) {
+                        it.copy(state = DownloadTask.State.QUEUED, waitingForWifi = true, speedBytesPerSec = 0L, etaSeconds = -1L)
+                    }
+                }
+                null -> DownloadEngine.update(task.id) { it.copy(state = DownloadTask.State.CANCELLED) }
+            }
         } catch (e: Exception) {
             val current = DownloadEngine.tasks.value.firstOrNull { it.id == task.id }
-            if (current?.state != DownloadTask.State.CANCELLED) {
+            // A stopped process can also surface as a plain error; treat a pause as a pause.
+            val interrupted = DownloadEngine.takeInterruption(task.id)
+            if (interrupted != null) {
+                keepFiles = true
+                DownloadEngine.update(task.id) {
+                    if (interrupted == DownloadEngine.Interruption.PAUSE) {
+                        it.copy(state = DownloadTask.State.PAUSED, speedBytesPerSec = 0L, etaSeconds = -1L)
+                    } else {
+                        it.copy(state = DownloadTask.State.QUEUED, waitingForWifi = true, speedBytesPerSec = 0L, etaSeconds = -1L)
+                    }
+                }
+            } else if (current?.state != DownloadTask.State.CANCELLED) {
                 DownloadEngine.update(task.id) {
                     it.copy(state = DownloadTask.State.FAILED, error = friendlyError(e.message))
                 }
                 notifyFailed(task)
             }
         } finally {
-            workDir.deleteRecursively()
+            wifiWatch.cancel()
+            if (!keepFiles) workDir.deleteRecursively()
         }
     }
 
@@ -137,8 +199,7 @@ class DownloadService : Service() {
         val fileSizes = choice.pickedIds.split('+').mapNotNull { choice.formatSizes[it] }
         val biggest = fileSizes.maxOrNull() ?: choice.approxBytes
         val parts = DownloadEngine.partsFor(biggest)
-        workDir.deleteRecursively()
-        workDir.mkdirs()
+        workDir.mkdirs() // a paused download's partial files are still here, and are continued
         val request = YoutubeDLRequest(task.url).apply {
             addOption("--no-playlist")
             addOption("--no-mtime")

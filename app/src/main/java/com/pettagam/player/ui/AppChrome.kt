@@ -54,10 +54,23 @@ object AppChrome {
         tabs.select(current, animate = false)
         tabs.onSelect = { tab -> if (onLocalTab?.invoke(tab) != true) open(activity, tab) }
 
+        val castBar: View? = activity.findViewById(R.id.castBar)
         val density = activity.resources.displayMetrics.density
         val headerBottom = header.paddingBottom
         val tabsMargin = (18 * density).toInt()
         val clearance = ((60 + 18 + 14) * density).toInt()
+        val castBarSpace = ((60 + 10) * density).toInt()
+        var lastBars = androidx.core.graphics.Insets.NONE
+        var lastIme = 0
+        fun applyPadding() {
+            val extra = if (castBar?.visibility == View.VISIBLE) castBarSpace else 0
+            scrolling.setPadding(
+                scrolling.paddingLeft,
+                scrolling.paddingTop,
+                scrolling.paddingRight,
+                maxOf(lastBars.bottom + clearance + extra, lastIme),
+            )
+        }
         (scrolling as? ViewGroup)?.clipToPadding = false
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -67,14 +80,60 @@ object AppChrome {
             (tabs.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin = tabsMargin + bars.bottom
             tabs.requestLayout()
             // Hide the tabs while the keyboard is open, so they don't sit on top of it.
-            tabs.visibility = if (ime.bottom > bars.bottom) View.GONE else View.VISIBLE
-            scrolling.setPadding(
-                scrolling.paddingLeft,
-                scrolling.paddingTop,
-                scrolling.paddingRight,
-                maxOf(bars.bottom + clearance, ime.bottom),
-            )
+            val keyboard = ime.bottom > bars.bottom
+            tabs.visibility = if (keyboard) View.GONE else View.VISIBLE
+            castBar?.let { bar ->
+                // Sits just above the tabs.
+                (bar.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin =
+                    tabsMargin + bars.bottom + ((60 + 10) * density).toInt()
+                bar.requestLayout()
+                bar.translationY = if (keyboard) bar.height.toFloat() * 3 else 0f
+            }
+            lastBars = bars
+            lastIme = ime.bottom
+            applyPadding()
             insets
+        }
+
+        // While casting: a small controller above the tabs. Tap it for the full remote.
+        if (castBar != null) {
+            castBar.findViewById<View>(R.id.castBarThumbFrame).clipToOutline = true
+            val title = castBar.findViewById<android.widget.TextView>(R.id.castBarTitle)
+            val device = castBar.findViewById<android.widget.TextView>(R.id.castBarDevice)
+            val play = castBar.findViewById<android.widget.ImageButton>(R.id.castBarPlay)
+            castBar.setOnClickListener {
+                activity.startActivity(
+                    Intent(activity, com.pettagam.player.player.PlayerActivity::class.java)
+                        .putExtra(com.pettagam.player.player.PlayerActivity.EXTRA_CAST_REMOTE, true)
+                )
+            }
+            play.setOnClickListener { com.pettagam.player.cast.CastManager.togglePlay() }
+            castBar.findViewById<View>(R.id.castBarClose).setOnClickListener { com.pettagam.player.cast.CastManager.stop() }
+            activity.lifecycleScope.launch {
+                activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    com.pettagam.player.cast.CastManager.state.collect { cast ->
+                        val show = cast != null
+                        if ((castBar.visibility == View.VISIBLE) != show) {
+                            castBar.visibility = if (show) View.VISIBLE else View.GONE
+                            applyPadding()
+                        }
+                        if (cast != null) {
+                            title.text = cast.item.title
+                            device.text = cast.error ?: if (cast.starting) {
+                                activity.getString(R.string.cast_connecting, cast.device.name)
+                            } else {
+                                activity.getString(R.string.cast_playing_on, cast.device.name)
+                            }
+                            val playing = cast.status?.playing == true
+                            play.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play_arrow)
+                            play.contentDescription = activity.getString(if (playing) R.string.pause else R.string.play)
+                            com.pettagam.player.cast.CastThumbs.load(
+                                activity.lifecycleScope, castBar.findViewById(R.id.castBarThumb), cast.item.uri,
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         activity.lifecycleScope.launch {

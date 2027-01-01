@@ -150,6 +150,11 @@ app/src/main/res/layout/activity_player.xml   the player's on-screen controls
 - File transfer, lock in private folder, convert to MP3, cut (trim)
 - A separate music player
 
+### Cast to TV and downloader extras (2.1.0)
+- Play on TV: cast to smart TVs (DLNA) and Chromecast / Google TV on the same Wi-Fi, with no closed-source SDK; the player becomes a remote, and a small controller sits above the tabs
+- Downloads: pause and resume (keeps what was fetched), Pause all, "Download on Wi-Fi only", and a banner offering the link you copied
+- The Downloads tab's count now shows on every screen
+
 ### Folder cards (1.9.0)
 - Folders in grid view are small cards, two per row: name, number of videos and size on separate lines
 - A folder from an app (Instagram, WhatsApp, Telegram, InShot…) shows that app's icon from your phone; Camera and Download get simple symbols

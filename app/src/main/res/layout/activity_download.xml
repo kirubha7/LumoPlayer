@@ -28,6 +28,71 @@
             android:paddingEnd="16dp"
             android:paddingBottom="24dp">
 
+            <!-- A link waiting on the clipboard -->
+            <LinearLayout
+                android:id="@+id/clipBanner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/bg_clip_banner"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="6dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_paste"
+                    app:tint="@color/brand" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/clip_found"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/clipLink"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/clipUse"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="0dp"
+                    android:text="@string/clip_use" />
+
+                <ImageButton
+                    android:id="@+id/clipDismiss"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/clip_dismiss"
+                    android:src="@drawable/ic_close"
+                    app:tint="?android:attr/textColorSecondary" />
+            </LinearLayout>
+
             <!-- Supported sites: one row of small chips that scrolls sideways -->
             <HorizontalScrollView
                 android:layout_width="match_parent"
@@ -303,6 +368,15 @@
                     android:text="@string/downloads" />
 
                 <Button
+                    android:id="@+id/pauseAllButton"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="0dp"
+                    android:text="@string/download_pause_all"
+                    android:visibility="gone" />
+
+                <Button
                     android:id="@+id/clearButton"
                     style="?attr/borderlessButtonStyle"
                     android:layout_width="wrap_content"
@@ -318,6 +392,8 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>
+
+    <include layout="@layout/view_cast_bar" />
 
     <include layout="@layout/view_bottom_tabs" />
 </FrameLayout>

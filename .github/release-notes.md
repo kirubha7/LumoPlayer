@@ -15,7 +15,8 @@ These builds are signed for testing, not for the Play Store, so Android may warn
 - Continue watching row, favourites and playlists
 - Player: swipe to seek, brightness and volume (now smooth, no lag), double-tap, pinch to zoom, subtitles, audio tracks, speed, A-B repeat, sleep timer, picture-in-picture, FFmpeg software decoding
 - Storage: share of phone storage, a donut of space per folder, top folders by size or count, largest videos
-- Downloader: qualities with exact sizes, playlists, multi-part downloading with a live parts view that follows the real connections, and status through joining and completion
+- Play on TV: cast to smart TVs (DLNA) and Chromecast on the same Wi-Fi; the phone becomes the remote
+- Downloader: pause and resume, Wi-Fi only, copied-link banner, qualities with exact sizes, playlists, multi-part downloading with a live parts view that follows the real connections, and status through joining and completion
 
 **Website**: https://kirubha7.github.io/Pettagam/ · [Privacy policy](https://kirubha7.github.io/Pettagam/privacy.html) · [Terms](https://kirubha7.github.io/Pettagam/terms.html)
 
