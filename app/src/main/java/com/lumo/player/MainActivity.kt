@@ -77,6 +77,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var toolbar: MaterialToolbar
     private lateinit var tabs: com.lumo.player.ui.BottomTabs
     private lateinit var searchBox: android.widget.EditText
+    private lateinit var searchRow: View
+
+    /** True while the header row is a search field. */
+    private var searchOpen = false
 
     /** The library is the Home tab. */
     private var tab = com.lumo.player.ui.BottomTabs.Tab.HOME
@@ -181,7 +185,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             when {
-                query.isNotBlank() -> searchBox.setText("")
+                searchOpen -> closeSearch()
                 location.isNotEmpty() -> location.removeAt(location.size - 1)
                 tab != com.lumo.player.ui.BottomTabs.Tab.HOME -> switchTab(com.lumo.player.ui.BottomTabs.Tab.HOME)
             }
@@ -208,7 +212,11 @@ class MainActivity : AppCompatActivity() {
             if (local) switchTab(picked)
             local
         }
-        searchBox.visibility = View.VISIBLE
+        searchRow = findViewById(R.id.searchRow)
+        findViewById<View>(R.id.searchBack).setOnClickListener { closeSearch() }
+        findViewById<View>(R.id.searchClear).setOnClickListener {
+            if (searchBox.text.isNullOrEmpty()) closeSearch() else searchBox.setText("")
+        }
         searchBox.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -265,6 +273,27 @@ class MainActivity : AppCompatActivity() {
             if (tab != com.lumo.player.ui.BottomTabs.Tab.HOME) switchTab(com.lumo.player.ui.BottomTabs.Tab.HOME)
             render()
         }
+    }
+
+    /** Turns the header row into a search field and opens the keyboard. */
+    private fun openSearch() {
+        searchOpen = true
+        searchRow.alpha = 0f
+        updateToolbar()
+        searchRow.animate().alpha(1f).setDuration(150L).start()
+        searchBox.requestFocus()
+        (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+            .showSoftInput(searchBox, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    /** Back to the title row; the list shows everything again. */
+    private fun closeSearch() {
+        searchOpen = false
+        (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+            .hideSoftInputFromWindow(searchBox.windowToken, 0)
+        searchBox.clearFocus()
+        if (!searchBox.text.isNullOrEmpty()) searchBox.setText("") // re-renders through the watcher
+        updateToolbar()
     }
 
     private fun tabFrom(name: String?): com.lumo.player.ui.BottomTabs.Tab =
@@ -370,9 +399,12 @@ class MainActivity : AppCompatActivity() {
     private fun updateToolbar() {
         val bar = supportActionBar ?: return
         val selecting = selected.isNotEmpty()
-        back.isEnabled = selecting || screenCanGoBack || query.isNotBlank() ||
+        back.isEnabled = selecting || screenCanGoBack || searchOpen || query.isNotBlank() ||
             tab != com.lumo.player.ui.BottomTabs.Tab.HOME
-        searchBox.visibility = if (selecting) View.GONE else View.VISIBLE
+        // Selecting borrows the toolbar for "3 / 49 selected"; the search row comes back afterwards.
+        val showSearch = searchOpen && !selecting
+        searchRow.visibility = if (showSearch) View.VISIBLE else View.GONE
+        toolbar.visibility = if (showSearch) View.INVISIBLE else View.VISIBLE
         if (selecting) {
             val picked = selectedVideos()
             bar.title = getString(R.string.selected_count, picked.size, shownVideos.size)
@@ -656,6 +688,7 @@ class MainActivity : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> onBackPressedDispatcher.onBackPressed()
+            R.id.action_search -> openSearch()
             R.id.action_select_all -> selectAll()
             R.id.action_selection_play -> playSelection()
             R.id.action_selection_info -> showSelectionInfo()
