@@ -1,17 +1,20 @@
-Pettagam (பெட்டகம்), a local video player for Android 8.0+.
+Pettagam (பெட்டகம்), a free video player and downloader for Android 8.0+.
 
-**Library**
-- View settings: All folders / Files / Folders tree, list or grid, 10 sort options, choose which details to show, hidden and .nomedia options
-- Video menu: favourite, add to playlist, share, rename, properties, delete
-- Favourites and playlists, watch progress on thumbnails, search, open network streams
+**Which file to install**
+- **arm64**: most phones from the last few years
+- **armv7**: older budget phones
+- **universal**: any phone, if you're not sure (larger download)
 
-**Player**
-- Swipe gestures for seek, brightness and volume; double tap to skip 10 s; pinch to zoom
-- Resume where you stopped, speed 0.25x–4x, A-B repeat, sleep timer, repeat one/all
-- Subtitles (embedded or .srt/.ass/.ssa/.vtt file) and audio track selection
-- Hardware decoding with automatic FFmpeg software fallback
-- Screen lock, rotate, fit/stretch/crop, picture-in-picture
+These builds are signed for testing, not for the Play Store, so Android may warn before installing.
 
-**Install:** most phones from the last several years need the **arm64** APK. Use **armv7** for older
-or budget phones, or **universal** if you're unsure (it's larger but works everywhere). The APKs are
-debug-signed, so Android will ask you to allow installing from unknown sources.
+**What's in it**
+- Library with Home, Downloads and Storage tabs, a header in the logo colours, and search in the header row
+- Folder cards showing the app each folder came from (Instagram, WhatsApp, Telegram…), NEW badges, video count and size
+- Continue watching row, favourites and playlists
+- Player: swipe to seek, brightness and volume (now smooth, no lag), double-tap, pinch to zoom, subtitles, audio tracks, speed, A-B repeat, sleep timer, picture-in-picture, FFmpeg software decoding
+- Storage: share of phone storage, a donut of space per folder, top folders by size or count, largest videos
+- Downloader: qualities with exact sizes, playlists, multi-part downloading with a live parts view that follows the real connections, and status through joining and completion
+
+**Website**: https://kirubha7.github.io/LumoPlayer/ · [Privacy policy](https://kirubha7.github.io/LumoPlayer/privacy.html) · [Terms](https://kirubha7.github.io/LumoPlayer/terms.html)
+
+Only download videos you own or have permission to save.
