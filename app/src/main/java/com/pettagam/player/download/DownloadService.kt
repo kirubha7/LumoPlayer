@@ -129,16 +129,27 @@ class DownloadService : Service() {
             }
         }
         try {
+            var extra = task.extraArgs
             try {
-                download(task, task.extraArgs, workDir)
-            } catch (e: Exception) {
-                // YouTube asked to sign in: try again through other YouTube clients.
-                if (e is YoutubeDL.CanceledException || !DownloadEngine.isSignInError(e.message) ||
-                    task.extraArgs == DownloadEngine.YOUTUBE_FALLBACK
-                ) {
-                    throw e
+                try {
+                    download(task, extra, workDir)
+                } catch (e: Exception) {
+                    // YouTube asked to sign in: try again through other YouTube clients.
+                    if (e is YoutubeDL.CanceledException || !DownloadEngine.isSignInError(e.message) ||
+                        extra == DownloadEngine.YOUTUBE_FALLBACK
+                    ) {
+                        throw e
+                    }
+                    extra = DownloadEngine.YOUTUBE_FALLBACK
+                    download(task, extra, workDir)
                 }
-                download(task, DownloadEngine.YOUTUBE_FALLBACK, workDir)
+            } catch (e: Exception) {
+                // Adding the cover and artist failed after the song downloaded: keep the song without them.
+                val tagsFailed = task.choice.audioOnly && e !is YoutubeDL.CanceledException &&
+                    (e.message.orEmpty().contains("processing", ignoreCase = true) ||
+                        e.message.orEmpty().contains("thumbnail", ignoreCase = true))
+                if (!tagsFailed) throw e
+                download(task, extra, workDir, tags = false)
             }
             val file = workDir.listFiles()
                 ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
@@ -193,7 +204,7 @@ class DownloadService : Service() {
     }
 
     /** One yt-dlp run. Reports exact bytes, speed and stage as it goes. */
-    private fun download(task: DownloadTask, extraArgs: List<String>, workDir: File) {
+    private fun download(task: DownloadTask, extraArgs: List<String>, workDir: File, tags: Boolean = true) {
         // Split by the size of the biggest file to fetch (usually the video; the audio is small).
         val choice = task.choice
         val fileSizes = choice.pickedIds.split('+').mapNotNull { choice.formatSizes[it] }
@@ -208,7 +219,7 @@ class DownloadService : Service() {
             addOption("--progress-template", "download:$PROGRESS_TAG%(progress.downloaded_bytes)s|" +
                 "%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|" +
                 "%(progress.eta)s|%(info.vcodec)s|%(info.format_id)s")
-            DownloadEngine.addOptions(this, task.choice.options())
+            DownloadEngine.addOptions(this, task.choice.options(tags))
             DownloadEngine.addOptions(this, extraArgs)
             DownloadEngine.addOptions(this, DownloadEngine.multipartOptions(parts, biggest))
             // Short, safe file names: title (trimmed) plus the site's video id.

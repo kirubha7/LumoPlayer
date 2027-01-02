@@ -80,14 +80,27 @@ data class QualityChoice(
     val mp3Kbps: Int get() = if (audioKbps > 0) audioKbps else 192
 
     /** yt-dlp options for this choice. */
-    fun options(): List<String> = when (kind) {
+    fun options(tags: Boolean = true): List<String> = when (kind) {
         // Prefer MP4/H.264 so the file plays everywhere; fall back to whatever is best.
         Kind.VIDEO -> listOf("-f", videoSelector(height), "--merge-output-format", "mp4")
-        Kind.AUDIO_M4A -> listOf("-f", M4A_SELECTOR)
-        Kind.AUDIO_MP3 -> listOf("-f", MP3_SELECTOR, "-x", "--audio-format", "mp3", "--audio-quality", "${mp3Kbps}K")
+        Kind.AUDIO_M4A -> listOf("-f", M4A_SELECTOR) + if (tags) AUDIO_TAGS else emptyList()
+        Kind.AUDIO_MP3 -> listOf("-f", MP3_SELECTOR, "-x", "--audio-format", "mp3", "--audio-quality", "${mp3Kbps}K") +
+            if (tags) AUDIO_TAGS else emptyList()
     }
 
     companion object {
+        /**
+         * Music apps show a song's cover, title, artist and album from tags inside the file: the
+         * video's thumbnail, cropped square like album art, and the artist (else the channel).
+         */
+        val AUDIO_TAGS = listOf(
+            "--embed-metadata",
+            "--embed-thumbnail",
+            "--convert-thumbnails", "jpg",
+            "--ppa", """ThumbnailsConvertor+FFmpeg_o:-c:v mjpeg -qmin 1 -qscale:v 1 -vf crop="'if(gt(ih,iw),iw,ih)':'if(gt(iw,ih),ih,iw)'"""",
+            "--parse-metadata", "%(artist,creator,channel,uploader)s:%(artist)s",
+            "--parse-metadata", "%(album,playlist_title,title)s:%(album)s",
+        )
         const val M4A_SELECTOR = "ba[ext=m4a]/ba"
         const val MP3_SELECTOR = "ba/b"
 
