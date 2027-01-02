@@ -72,6 +72,7 @@ class DownloadActivity : AppCompatActivity() {
     private var fetchJob: Job? = null
     /** Looks up each playlist video's size in the background. */
     private var playlistSizeJob: Job? = null
+    private var sizeGate = kotlinx.coroutines.sync.Semaphore(2)
     private var info: VideoInfo? = null
     private var infoUrl: String? = null
     private var choices: List<QualityChoice> = emptyList()
@@ -240,6 +241,9 @@ class DownloadActivity : AppCompatActivity() {
     }
 
     private fun updateUrlEndIcon() {
+        // A name instead of a link: the button searches for it.
+        val text = urlInput.text?.toString().orEmpty().trim()
+        fetchButton.setText(if (text.isNotEmpty() && extractUrl(text) == null) R.string.search_button else R.string.download_fetch)
         val empty = urlInput.text.isNullOrEmpty()
         val wasEmpty = urlLayout.tag as? Boolean
         if (wasEmpty == empty) return
@@ -298,9 +302,11 @@ class DownloadActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- fetching details
 
     private fun fetch() {
-        val url = extractUrl(urlInput.text?.toString().orEmpty())
+        val text = urlInput.text?.toString().orEmpty().trim()
+        val url = extractUrl(text)
         if (url == null) {
-            urlLayout.error = getString(R.string.download_bad_link)
+            // Not a link: a movie, artist or song name to look for.
+            if (text.length >= 2) search(text) else urlLayout.error = getString(R.string.download_bad_link)
             return
         }
         urlLayout.error = null
@@ -377,6 +383,60 @@ class DownloadActivity : AppCompatActivity() {
         fetchJob = job
     }
 
+    /** Looks for videos by name and shows them like a playlist, with nothing ticked yet. */
+    private fun search(query: String) {
+        urlLayout.error = null
+        hideKeyboard()
+        val key = "search:$query"
+        if (reopenPreview(key)) return
+        fetchJob?.cancel()
+        playlistSizeJob?.cancel()
+        dismissSheets()
+        info = null
+        infoUrl = null
+        playlistState = null
+        playlistUrl = null
+        playlistLoading = false
+        fetchExtraArgs = emptyList()
+        fetchError.visibility = View.GONE
+        fetchingText.setText(R.string.search_searching)
+        fetching.visibility = View.VISIBLE
+        fetchButton.isEnabled = false
+        var job: Job? = null
+        job = lifecycleScope.launch {
+            try {
+                val found = DownloadEngine.search(this@DownloadActivity, query)
+                if (found.entries.isEmpty()) {
+                    fetchError.text = getString(R.string.search_no_results, query)
+                    fetchError.visibility = View.VISIBLE
+                } else {
+                    val choices = DownloadEngine.searchChoices()
+                    playlistState = PlaylistState(
+                        playlist = found,
+                        choices = choices,
+                        folder = DownloadEngine.folderName(query) ?: getString(R.string.playlist_folder_default),
+                        quality = 0,
+                        search = true,
+                    )
+                    playlistUrl = key
+                    newSizeLookups()
+                    showPlaylistSheet()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                fetchError.text = getString(R.string.download_fetch_failed, shortError(e.message))
+                fetchError.visibility = View.VISIBLE
+            } finally {
+                if (fetchJob === job) {
+                    fetching.visibility = View.GONE
+                    fetchButton.isEnabled = true
+                }
+            }
+        }
+        fetchJob = job
+    }
+
     // ---------------------------------------------------------------- preview sheets
 
     /** Opens the preview already loaded for [url]; false when there is none. */
@@ -441,7 +501,7 @@ class DownloadActivity : AppCompatActivity() {
     private fun showPlaylistSheet() {
         val state = playlistState ?: return
         dismissSheets()
-        playlistSheet = PlaylistSheet(this, state) {
+        playlistSheet = PlaylistSheet(this, state, onTicked = { lookUpSizes(state, it) }) {
             val choice = state.choice
             pendingPlaylist = state.picked.map { i ->
                 val entry = state.playlist.entries[i]
@@ -474,25 +534,36 @@ class DownloadActivity : AppCompatActivity() {
         playlistState = state
         playlistUrl = url
 
-        // Ask about each video, two at a time, and fill the sizes in as they arrive.
+        // A playlist's sizes are all looked up straight away.
+        newSizeLookups()
+        lookUpSizes(state, playlist.entries.indices.toList())
+    }
+
+    /** Starts afresh for a new playlist or search: earlier lookups stop. */
+    private fun newSizeLookups() {
         playlistSizeJob?.cancel()
-        playlistSizeJob = lifecycleScope.launch {
-            val gate = kotlinx.coroutines.sync.Semaphore(2)
-            playlist.entries.forEachIndexed { i, entry ->
-                launch {
-                    gate.acquire()
-                    try {
-                        state.precise[i] = DownloadEngine.preciseChoices(this@DownloadActivity, entry.url, generic)
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // Private or removed video: it simply has no size.
-                    } finally {
-                        gate.release()
-                    }
-                    state.sizesChecked++
-                    if (playlistState === state) playlistSheet?.sizeArrived(i)
+        playlistSizeJob = kotlinx.coroutines.SupervisorJob(lifecycleScope.coroutineContext[Job])
+        sizeGate = kotlinx.coroutines.sync.Semaphore(2)
+    }
+
+    /** Asks about each of these videos, two at a time, and fills the sizes in as they arrive. */
+    private fun lookUpSizes(state: PlaylistState, indices: List<Int>) {
+        val parent = playlistSizeJob ?: return
+        val gate = sizeGate
+        indices.filter { state.asked.add(it) }.forEach { i ->
+            lifecycleScope.launch(parent) {
+                gate.acquire()
+                try {
+                    state.precise[i] = DownloadEngine.preciseChoices(this@DownloadActivity, state.playlist.entries[i].url, state.choices)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Private or removed video: it simply has no size.
+                } finally {
+                    gate.release()
                 }
+                state.sizesChecked++
+                if (playlistState === state) playlistSheet?.sizeArrived(i)
             }
         }
     }

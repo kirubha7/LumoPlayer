@@ -69,17 +69,22 @@ data class QualityChoice(
     val formatSizes: Map<String, Long> = emptyMap(),
     /** The formats yt-dlp said it will download for this quality, such as "401+140" (empty if unknown). */
     val pickedIds: String = "",
+    /** MP3 only: the bitrate to convert to; 0 = the usual 192 kbps. */
+    val audioKbps: Int = 0,
 ) {
     enum class Kind { VIDEO, AUDIO_M4A, AUDIO_MP3 }
 
     val audioOnly: Boolean get() = kind != Kind.VIDEO
+
+    /** The bitrate an MP3 is converted to. */
+    val mp3Kbps: Int get() = if (audioKbps > 0) audioKbps else 192
 
     /** yt-dlp options for this choice. */
     fun options(): List<String> = when (kind) {
         // Prefer MP4/H.264 so the file plays everywhere; fall back to whatever is best.
         Kind.VIDEO -> listOf("-f", videoSelector(height), "--merge-output-format", "mp4")
         Kind.AUDIO_M4A -> listOf("-f", M4A_SELECTOR)
-        Kind.AUDIO_MP3 -> listOf("-f", MP3_SELECTOR, "-x", "--audio-format", "mp3", "--audio-quality", "192K")
+        Kind.AUDIO_MP3 -> listOf("-f", MP3_SELECTOR, "-x", "--audio-format", "mp3", "--audio-quality", "${mp3Kbps}K")
     }
 
     companion object {
@@ -221,7 +226,14 @@ object DownloadEngine {
 
     // ---------------------------------------------------------------- playlists
 
-    class PlaylistEntry(val url: String, val title: String, val durationSec: Long, val thumbnail: String?)
+    class PlaylistEntry(
+        val url: String,
+        val title: String,
+        val durationSec: Long,
+        val thumbnail: String?,
+        /** The channel, shown in search results. */
+        val uploader: String? = null,
+    )
     class Playlist(val title: String, val uploader: String?, val entries: List<PlaylistEntry>)
 
     /** True for links that point at a playlist (a YouTube "list=" link or a playlist page). */
@@ -261,6 +273,7 @@ object DownloadEngine {
                         title = e.optString("title").ifEmpty { id },
                         durationSec = e.optDouble("duration", 0.0).toLong(),
                         thumbnail = thumb.ifEmpty { null },
+                        uploader = e.optString("channel").ifEmpty { e.optString("uploader") }.ifEmpty { null },
                     )
                 }
             }
@@ -281,6 +294,27 @@ object DownloadEngine {
         QualityChoice("360p", "MP4", 360, QualityChoice.Kind.VIDEO, 0L),
         QualityChoice(labels.audioM4a, "M4A", 0, QualityChoice.Kind.AUDIO_M4A, 0L),
         QualityChoice(labels.audioMp3, "MP3", 0, QualityChoice.Kind.AUDIO_MP3, 0L),
+    )
+
+    /**
+     * Finds videos by name: yt-dlp's own YouTube search, run on the phone. The result is shaped
+     * like a playlist named after the search, so it is shown and downloaded the same way.
+     */
+    suspend fun search(context: Context, query: String, count: Int = 20): Playlist {
+        val found = fetchPlaylist(context, "ytsearch$count:$query")
+        return Playlist(title = query, uploader = null, entries = found.entries)
+    }
+
+    /** One quality for everything ticked in a search: audio first, since names are mostly songs. */
+    fun searchChoices(): List<QualityChoice> = listOf(
+        // YouTube's M4A audio is about 128 kbps; it is saved as it is, with no conversion.
+        QualityChoice("M4A 128 kbps", "M4A", 0, QualityChoice.Kind.AUDIO_M4A, 0L),
+        QualityChoice("MP3 128", "MP3", 0, QualityChoice.Kind.AUDIO_MP3, 0L, audioKbps = 128),
+        QualityChoice("MP3 192", "MP3", 0, QualityChoice.Kind.AUDIO_MP3, 0L, audioKbps = 192),
+        QualityChoice("MP3 320", "MP3", 0, QualityChoice.Kind.AUDIO_MP3, 0L, audioKbps = 320),
+        QualityChoice("360p", "MP4", 360, QualityChoice.Kind.VIDEO, 0L),
+        QualityChoice("720p", "MP4", 720, QualityChoice.Kind.VIDEO, 0L),
+        QualityChoice("1080p", "MP4", 1080, QualityChoice.Kind.VIDEO, 0L),
     )
 
     /**
@@ -308,7 +342,7 @@ object DownloadEngine {
             }
             val ids = result.picks[key].orEmpty()
             val bytes = if (g.kind == QualityChoice.Kind.AUDIO_MP3) {
-                if (duration > 0) 192_000L / 8L * duration else 0L // converted to 192 kbps MP3
+                if (duration > 0) g.mp3Kbps * 125L * duration else 0L // the size after converting to MP3
             } else {
                 val parts = ids.split('+').filter { it.isNotEmpty() }.map { id -> byId[id]?.let(::size) ?: 0L }
                 if (parts.isNotEmpty() && parts.all { it > 0L }) parts.sum() else 0L
