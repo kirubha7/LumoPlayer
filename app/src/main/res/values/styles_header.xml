@@ -2,14 +2,21 @@
 <resources>
     <style name="TextAppearance.Pettagam.HeaderTitle" parent="TextAppearance.Material3.TitleLarge">
         <item name="android:textStyle">bold</item>
-        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textColor">@color/zari_gold</item>
     </style>
 
     <style name="TextAppearance.Pettagam.HeaderSubtitle" parent="TextAppearance.Material3.BodySmall">
-        <item name="android:textColor">#D9FFFFFF</item>
+        <item name="android:textColor">@color/zari_gold_soft</item>
     </style>
 
-    <!-- The header's ⋮ menu: dark text on a light surface (the toolbar itself uses white text). -->
+    <!-- Header toolbar: gold menu, back and action icons on the maroon header. -->
+    <style name="ThemeOverlay.Pettagam.Header" parent="ThemeOverlay.Material3.Dark.ActionBar">
+        <item name="colorControlNormal">@color/zari_gold</item>
+        <item name="colorOnSurface">@color/zari_gold</item>
+        <item name="colorOnSurfaceVariant">@color/zari_gold</item>
+    </style>
+
+    <!-- The header's ⋮ menu: dark text on a light surface (the toolbar itself uses gold text). -->
     <style name="ThemeOverlay.Pettagam.Popup" parent="ThemeOverlay.Material3.Light">
         <item name="android:textColorPrimary">#1D1B20</item>
         <item name="android:textColorSecondary">#4A4650</item>

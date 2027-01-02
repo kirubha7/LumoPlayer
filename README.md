@@ -168,7 +168,7 @@ app/src/main/res/layout/activity_player.xml   the player's on-screen controls
 - Download screen: one scrolling row of site chips, and the "before you download" note behind an ⓘ button inside Get video
 
 ### New look (1.8.0)
-- Header in the logo's purple-to-indigo gradient; on the library, the search icon turns the header row into a search field
+- Header in the logo's maroon silk with gold title and icons; on the library, the search icon turns the header row into a search field
 - Floating bottom tabs: Home, Downloads (with a count while downloading) and Storage
 - Home shows a "Continue watching" row above your folders
 - Storage: how much of the phone videos use, a stat strip, a donut of space per folder, top folders by size or count, and the largest videos

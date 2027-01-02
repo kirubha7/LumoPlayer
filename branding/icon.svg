@@ -1,35 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108"><defs><clipPath id="r"><rect width="108" height="108" rx="24"/></clipPath></defs><g clip-path="url(#r)">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#4A2A9A"/>
-      <stop offset="1" stop-color="#1B2E6E"/>
-    </linearGradient>
-    <linearGradient id="lid" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFD46B"/>
-      <stop offset="1" stop-color="#F2AE2E"/>
-    </linearGradient>
-    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#F0A52A"/>
-      <stop offset="1" stop-color="#D98A14"/>
-    </linearGradient>
-  </defs>
-  <rect width="108" height="108" fill="url(#bg)"/>
-  <g transform="translate(54,55) scale(1.0) translate(-54,-55)">
-  <!-- glow behind the chest -->
-  <circle cx="54" cy="56" r="30" fill="#FFFFFF" fill-opacity="0.07"/>
-  <!-- lid -->
-  <path d="M31,52 V46 C31,36.5 40,31 54,31 C68,31 77,36.5 77,46 V52 Z" fill="url(#lid)"/>
-  <!-- body -->
-  <path d="M31,56 H77 V72.5 C77,75.5 74.8,78 71.5,78 H36.5 C33.2,78 31,75.5 31,72.5 Z" fill="url(#body)"/>
-  <!-- straps -->
-  <path d="M38,34.5 C39.2,33.6 40.6,32.9 42,32.4 V78 h-4 Z M66,32.4 C67.4,32.9 68.8,33.6 70,34.5 V78 h-4 Z" fill="#B8720F" fill-opacity="0.85"/>
-  <!-- rim -->
-  <path d="M29.5,50.5 H78.5 C79.6,50.5 80.5,51.4 80.5,52.5 V55.5 C80.5,56.6 79.6,57.5 78.5,57.5 H29.5 C28.4,57.5 27.5,56.6 27.5,55.5 V52.5 C27.5,51.4 28.4,50.5 29.5,50.5 Z" fill="#9E5E08"/>
-  <!-- lock plate with play button -->
-  <path d="M48,46 H60 C61.7,46 63,47.3 63,49 V62 C63,63.7 61.7,65 60,65 H48 C46.3,65 45,63.7 45,62 V49 C45,47.3 46.3,46 48,46 Z" fill="#FFF6DE"/>
-  <path d="M51.5,50.5 V60.5 L59.5,55.5 Z" fill="#4A2A9A"/>
-  <!-- sparkles -->
-  <path d="M75,25 L76.2,28.8 L80,30 L76.2,31.2 L75,35 L73.8,31.2 L70,30 L73.8,28.8 Z" fill="#FFF3C4"/>
-  <path d="M34,29 L34.8,31.2 L37,32 L34.8,32.8 L34,35 L33.2,32.8 L31,32 L33.2,31.2 Z" fill="#FFF3C4" fill-opacity="0.9"/>
+  <!-- Pettagam: maroon silk with a gold Kanchipuram contrast border and a gold play button -->
+  <rect width="108" height="108" fill="#6E1B2E"/>
+  <g transform="translate(54,54) scale(1.18) translate(-54,-54)" fill="#F2C14E">
+    <path d="M36,27m-1.2,0a1.2,1.2 0,1 1,2.4,0a1.2,1.2 0,1 1,-2.4,0 M42,27m-1.2,0a1.2,1.2 0,1 1,2.4,0a1.2,1.2 0,1 1,-2.4,0 M48,27m-1.2,0a1.2,1.2 0,1 1,2.4,0a1.2,1.2 0,1 1,-2.4,0 M54,27m-1.2,0a1.2,1.2 0,1 1,2.4,0a1.2,1.2 0,1 1,-2.4,0 M60,27m-1.2,0a1.2,1.2 0,1 1,2.4,0a1.2,1.2 0,1 1,-2.4,0 M66,27m-1.2,0a1.2,1.2 0,1 1,2.4,0a1.2,1.2 0,1 1,-2.4,0 M72,27m-1.2,0a1.2,1.2 0,1 1,2.4,0a1.2,1.2 0,1 1,-2.4,0"/>
+    <path d="M30,30.6h48v0.8h-48z"/>
+    <path fill-rule="evenodd" d="M0,64H108V108H0Z M0,64h12v2h-1.5v2.5h-1.5v2.5h-1.5v2h-3v-2h-1.5v-2.5h-1.5v-2.5h-1.5zm12,0h12v2h-1.5v2.5h-1.5v2.5h-1.5v2h-3v-2h-1.5v-2.5h-1.5v-2.5h-1.5zm12,0h12v2h-1.5v2.5h-1.5v2.5h-1.5v2h-3v-2h-1.5v-2.5h-1.5v-2.5h-1.5zm12,0h12v2h-1.5v2.5h-1.5v2.5h-1.5v2h-3v-2h-1.5v-2.5h-1.5v-2.5h-1.5zm12,0h12v2h-1.5v2.5h-1.5v2.5h-1.5v2h-3v-2h-1.5v-2.5h-1.5v-2.5h-1.5zm12,0h12v2h-1.5v2.5h-1.5v2.5h-1.5v2h-3v-2h-1.5v-2.5h-1.5v-2.5h-1.5zm12,0h12v2h-1.5v2.5h-1.5v2.5h-1.5v2h-3v-2h-1.5v-2.5h-1.5v-2.5h-1.5zm12,0h12v2h-1.5v2.5h-1.5v2.5h-1.5v2h-3v-2h-1.5v-2.5h-1.5v-2.5h-1.5zm12,0h12v2h-1.5v2.5h-1.5v2.5h-1.5v2h-3v-2h-1.5v-2.5h-1.5v-2.5h-1.5z M20,75.4h68v1.2h-68z M42,82m-1.1,0a1.1,1.1 0,1 1,2.2,0a1.1,1.1 0,1 1,-2.2,0 M48,82m-1.1,0a1.1,1.1 0,1 1,2.2,0a1.1,1.1 0,1 1,-2.2,0 M54,82m-1.1,0a1.1,1.1 0,1 1,2.2,0a1.1,1.1 0,1 1,-2.2,0 M60,82m-1.1,0a1.1,1.1 0,1 1,2.2,0a1.1,1.1 0,1 1,-2.2,0 M66,82m-1.1,0a1.1,1.1 0,1 1,2.2,0a1.1,1.1 0,1 1,-2.2,0"/>
+    <path d="M47,36V56L64,46Z"/>
   </g>
 </g></svg>

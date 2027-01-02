@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand">#6A3DE8</color>
-    <color name="brand_light">#B39DFF</color>
-    <color name="launcher_background">#6A3DE8</color>
+    <!-- Pettagam brand: maroon silk with gold zari (the app icon's colours) -->
+    <color name="brand">#6E1B2E</color>
+    <color name="brand_light">#F2C14E</color>
+    <color name="zari_gold">#F2C14E</color>
+    <color name="zari_gold_soft">#D9F7E7C2</color>
+    <color name="launcher_background">#6E1B2E</color>
     <color name="thumb_placeholder">#33808080</color>
     <color name="chip_background">#26808080</color>
     <color name="favourite">#E53950</color>
     <color name="new_label">#E5364B</color>
-    <color name="selection_shade">#802962FF</color>
-    <color name="row_selected">#332962FF</color>
+    <color name="selection_shade">#806E1B2E</color>
+    <color name="row_selected">#336E1B2E</color>
     <!-- Folder size labels: under 1 GB, 1–5 GB, 5 GB and over -->
     <color name="size_small">#2E9E5B</color>
     <color name="size_medium">#C77C02</color>
@@ -33,14 +36,14 @@
     <color name="linux_accent">#3584E4</color>
     <color name="linux_background">#FAFAFA</color>
     <color name="linux_surface">#FFFFFF</color>
-    <color name="info_button">#296A3DE8</color>
-    <color name="brand_start">#4A2A9A</color>
-    <color name="brand_end">#1B2E6E</color>
+    <color name="info_button">#296E1B2E</color>
+    <color name="brand_start">#7A2135</color>
+    <color name="brand_end">#4A1020</color>
     <color name="tabs_background">#FFFFFF</color>
     <color name="tabs_icon">#6B6575</color>
     <color name="storage_other">#B9B3C2</color>
-    <color name="tab_pill">#E4D9FF</color>
-    <color name="tab_selected">#3B1F9E</color>
+    <color name="tab_pill">#F6DDE2</color>
+    <color name="tab_selected">#6E1B2E</color>
     <color name="official_green">#2E7D4F</color>
     <color name="official_green_soft">#1F2E7D4F</color>
 </resources>

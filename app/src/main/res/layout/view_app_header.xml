@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shared header: logo gradient and a white toolbar. On the library, tapping search turns the
+<!-- Shared header: maroon silk with gold title and icons. On the library, tapping search turns the
      same row into a search field (back, text box, clear). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -20,12 +20,12 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             android:background="@android:color/transparent"
-            android:theme="@style/ThemeOverlay.Material3.Dark.ActionBar"
+            android:theme="@style/ThemeOverlay.Pettagam.Header"
             app:popupTheme="@style/ThemeOverlay.Pettagam.Popup"
             app:subtitleTextAppearance="@style/TextAppearance.Pettagam.HeaderSubtitle"
-            app:subtitleTextColor="#D9FFFFFF"
+            app:subtitleTextColor="@color/zari_gold_soft"
             app:titleTextAppearance="@style/TextAppearance.Pettagam.HeaderTitle"
-            app:titleTextColor="#FFFFFF" />
+            app:titleTextColor="@color/zari_gold" />
 
         <LinearLayout
             android:id="@+id/searchRow"
@@ -44,7 +44,7 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/close_search"
                 android:src="@drawable/ic_arrow_back"
-                app:tint="#FFFFFF" />
+                app:tint="@color/zari_gold" />
 
             <EditText
                 android:id="@+id/headerSearch"
@@ -60,8 +60,8 @@
                 android:maxLines="1"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#B3FFFFFF"
+                android:textColor="@color/zari_gold"
+                android:textColorHint="#B3F2C14E"
                 android:textCursorDrawable="@null"
                 android:textSize="15sp" />
 
@@ -72,7 +72,7 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/clear_search"
                 android:src="@drawable/ic_close"
-                app:tint="#FFFFFF" />
+                app:tint="@color/zari_gold" />
         </LinearLayout>
     </FrameLayout>
 </LinearLayout>

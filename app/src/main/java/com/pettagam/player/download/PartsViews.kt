@@ -13,7 +13,7 @@ import com.pettagam.player.R
 import kotlin.math.ceil
 import kotlin.math.min
 
-private fun View.accent() = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, 0xFF6A3DE8.toInt())
+private fun View.accent() = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, 0xFF6E1B2E.toInt())
 private fun View.trackColor() = context.getColor(R.color.chip_background)
 
 /** The row's thin progress bar, split into one short segment per part. */

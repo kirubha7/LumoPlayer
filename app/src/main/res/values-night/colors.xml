@@ -9,12 +9,12 @@
     <color name="linux_accent">#78AEED</color>
     <color name="linux_background">#242424</color>
     <color name="linux_surface">#303030</color>
-    <color name="brand">#B69DFF</color>
+    <color name="brand">#F2B8C3</color>
     <color name="tabs_background">#2B2930</color>
     <color name="tabs_icon">#CAC4D0</color>
     <color name="storage_other">#6E6878</color>
-    <color name="tab_pill">#4A4458</color>
-    <color name="tab_selected">#D9CCFF</color>
+    <color name="tab_pill">#5A2A35</color>
+    <color name="tab_selected">#F2C14E</color>
     <color name="official_green">#7BD3A0</color>
     <color name="official_green_soft">#337BD3A0</color>
 </resources>
