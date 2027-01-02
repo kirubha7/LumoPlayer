@@ -460,4 +460,8 @@
     <string name="official_tick">%1$s ✓</string>
     <string name="load_more">Load more</string>
     <string name="search_no_more">No more results</string>
+    <plurals name="repeats_hidden">
+        <item quantity="one">%1$d repeat hidden</item>
+        <item quantity="other">%1$d repeats hidden</item>
+    </plurals>
 </resources>

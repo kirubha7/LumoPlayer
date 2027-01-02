@@ -164,8 +164,24 @@ class PlaylistState(
 
     val choice: QualityChoice get() = choices[quality.coerceIn(0, choices.size - 1)]
 
-    /** The videos on show, by their place in [entries]. */
-    fun visible(): List<Int> = if (officialOnly) entries.indices.filter { entries[it].verified } else entries.indices.toList()
+    /** How many results the official-only switch hides as repeats of a song already listed. */
+    var repeatsHidden = 0
+        private set
+
+    /**
+     * The videos on show, by their place in [entries]. With the switch on, a search keeps to
+     * verified channels and shows each song once: the first (best-ranked) copy of it.
+     */
+    fun visible(): List<Int> {
+        repeatsHidden = 0
+        if (!officialOnly) return entries.indices.toList()
+        val kept = ArrayList<Int>()
+        for (i in entries.indices) {
+            if (!entries[i].verified) continue
+            if (kept.any { SongMatch.same(entries[it], entries[i]) }) repeatsHidden++ else kept += i
+        }
+        return kept
+    }
     val picked: List<Int> get() = checked.indices.filter { checked[it] }
 
     /** The size of video [i] at the picked quality; 0 when it isn't known. */
@@ -312,11 +328,15 @@ class PlaylistSheet(
             totalSec > 0 -> activity.getString(R.string.playlist_info, total, formatDuration(totalSec * 1000L))
             else -> activity.getString(R.string.playlist_info_short, total)
         }
-        val hidden = total - shown.size
+        val repeats = state.repeatsHidden
+        val others = total - shown.size - repeats
         view.findViewById<TextView>(R.id.sheetOfficialHidden).text = when {
             !state.officialOnly -> activity.getString(R.string.official_off)
-            hidden == 0 -> activity.getString(R.string.official_nothing_hidden)
-            else -> activity.resources.getQuantityString(R.plurals.official_hidden, hidden, hidden)
+            others == 0 && repeats == 0 -> activity.getString(R.string.official_nothing_hidden)
+            repeats == 0 -> activity.resources.getQuantityString(R.plurals.official_hidden, others, others)
+            others == 0 -> activity.resources.getQuantityString(R.plurals.repeats_hidden, repeats, repeats)
+            else -> activity.resources.getQuantityString(R.plurals.official_hidden, others, others) + " • " +
+                activity.resources.getQuantityString(R.plurals.repeats_hidden, repeats, repeats)
         }
         view.findViewById<TextView>(R.id.sheetStatus).text = if (!state.search && state.sizesChecked < total) {
             activity.getString(R.string.playlist_sizes_progress, state.sizesChecked, total)
@@ -408,5 +428,37 @@ class PlaylistSheet(
         val CHANGED = Any()
         const val VIDEO = 0
         const val MORE = 1
+    }
+}
+
+/**
+ * Tells when two search results are the same song from different uploads, such as
+ * "Song X Video Song | Movie" and "Song X HD Video Song | Movie" from two label channels.
+ */
+internal object SongMatch {
+    /** Words that say what kind of upload it is, not which song. */
+    private val NOISE = setOf(
+        "video", "song", "songs", "hd", "4k", "8k", "1080p", "720p", "full", "lyric", "lyrical", "lyrics",
+        "official", "audio", "remastered", "digital", "dts", "hit", "hits", "super", "tamil", "movie", "film",
+        "with", "from", "the", "of", "in", "ft", "feat", "new", "old", "version", "hq", "5", "1", "k",
+    )
+    private val SPLIT = Regex("""[^\p{L}\p{N}\p{M}]+""")
+    private val FIRST_PART = Regex("""[|\-–(\[]""")
+
+    private fun words(text: String): List<String> =
+        text.lowercase().split(SPLIT).filter { it.isNotEmpty() && it !in NOISE }
+
+    /** The song's name: the title up to the first "|", "-" or bracket. */
+    private fun name(title: String): List<String> = words(title.split(FIRST_PART, limit = 2)[0])
+
+    fun same(a: DownloadEngine.PlaylistEntry, b: DownloadEngine.PlaylistEntry): Boolean {
+        // Different lengths are different songs (or a jukebox against one song).
+        if (a.durationSec > 0 && b.durationSec > 0 && kotlin.math.abs(a.durationSec - b.durationSec) > 12) return false
+        val nameA = name(a.title)
+        if (nameA.size >= 2 && nameA == name(b.title)) return true
+        val wa = words(a.title).toSet()
+        val wb = words(b.title).toSet()
+        if (wa.size < 2 || wb.size < 2) return false
+        return (wa intersect wb).size.toDouble() / minOf(wa.size, wb.size) >= 0.75
     }
 }
