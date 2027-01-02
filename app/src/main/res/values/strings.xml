@@ -218,11 +218,11 @@
     <!-- Downloader -->
     <string name="download_title">Download video</string>
     <string name="download_share_label">Download with Pettagam</string>
-    <string name="download_hint">Paste a link or type a name</string>
+    <string name="download_hint">Paste a video or post link</string>
     <string name="paste">Paste</string>
     <string name="download_fetch">Get video</string>
     <string name="download_fetch_failed">Couldn\'t read this link: %1$s</string>
-    <string name="download_bad_link">Paste a link, or type a name to search</string>
+    <string name="download_bad_link">Paste a link that starts with http:// or https://. To find songs by name, use Search songs.</string>
     <string name="download_no_link_in_clipboard">No link found on the clipboard.</string>
     <string name="download_more_sites">+ 1000 more</string>
     <string name="quality_best">Best available</string>
@@ -433,13 +433,31 @@
     </plurals>
     <string name="sheet_nothing_selected">Nothing selected</string>
     <string name="playlist_entry_title">%1$d. %2$s</string>
-    <string name="search_button">Search</string>
     <string name="search_searching">Searching…</string>
     <string name="search_no_results">No results for “%1$s”</string>
-    <string name="search_results_label">Search results</string>
+    <string name="search_results_label">Songs</string>
     <string name="search_results_count">%1$d results from YouTube</string>
     <plurals name="sheet_songs">
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>
+    <string name="mode_paste_link">Paste link</string>
+    <string name="mode_search_songs">Search songs</string>
+    <string name="song_search_hint">Movie, actor or singer name</string>
+    <string name="search_official_note">Official channels only • MP3 or M4A</string>
+    <string name="search_type_name">Type a movie, actor or singer name</string>
+    <plurals name="search_official_count">
+        <item quantity="one">%1$d song from official channels</item>
+        <item quantity="other">%1$d songs from official channels</item>
+    </plurals>
+    <string name="official_only">Official channels only</string>
+    <plurals name="official_hidden">
+        <item quantity="one">%1$d other result hidden</item>
+        <item quantity="other">%1$d other results hidden</item>
+    </plurals>
+    <string name="official_nothing_hidden">Every result is from an official channel</string>
+    <string name="official_off">Showing every result</string>
+    <string name="official_tick">%1$s ✓</string>
+    <string name="load_more">Load more</string>
+    <string name="search_no_more">No more results</string>
 </resources>

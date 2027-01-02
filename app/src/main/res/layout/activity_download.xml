@@ -28,6 +28,37 @@
             android:paddingEnd="16dp"
             android:paddingBottom="24dp">
 
+            <!-- Two jobs: download from a link, or find songs by name -->
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/modeToggle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                app:checkedButton="@+id/modeLink"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <Button
+                    android:id="@+id/modeLink"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/mode_paste_link"
+                    app:icon="@drawable/ic_link"
+                    app:iconGravity="textStart" />
+
+                <Button
+                    android:id="@+id/modeSongs"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/mode_search_songs"
+                    app:icon="@drawable/ic_music_note"
+                    app:iconGravity="textStart" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
             <!-- A link waiting on the clipboard -->
             <LinearLayout
                 android:id="@+id/clipBanner"
@@ -95,6 +126,7 @@
 
             <!-- Supported sites: one row of small chips that scrolls sideways -->
             <HorizontalScrollView
+                android:id="@+id/sitesScroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="-16dp"
@@ -131,6 +163,33 @@
                     android:inputType="textUri"
                     android:maxLines="3" />
             </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- Search songs: what the results are limited to -->
+            <LinearLayout
+                android:id="@+id/songNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_verified_user"
+                    app:tint="@color/official_green" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/search_official_note"
+                    android:textColor="@color/official_green"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <!-- Get video, with the "before you download" note behind the i button at its end -->
             <FrameLayout

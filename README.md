@@ -59,8 +59,9 @@ installs update in place. Logo and icon sources are in `branding/`.
 - **Whole playlists:** paste a playlist link (or a video link that's part of one), tick the videos
   you want, pick one quality for all, and they download one after another into
   Movies/Pettagam/<playlist name>
-- **Search by name:** type a name instead of a link to search YouTube, tick results, and download
-  them as M4A (about 128 kbps), MP3 (128, 192 or 320 kbps) or video into one folder
+- **Search songs:** a second tab next to "Paste link". Type a movie, actor or singer name, keep to
+  official (verified) channels, tick results, load more, and download
+  them as MP3 (128, 192 or 320 kbps), M4A (about 128 kbps) or video into one folder
 - **Multi-part downloading**, like Internet Download Manager: big files are split into 4, 8 or 16
   parts fetched at the same time (aria2c) and joined into one file; streamed formats fetch that
   many pieces at once. Set in ⋮ → Parts per download (default 8)

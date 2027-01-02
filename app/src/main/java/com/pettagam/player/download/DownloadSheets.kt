@@ -143,22 +143,35 @@ class PlaylistState(
     val choices: List<QualityChoice>,
     val folder: String,
     var quality: Int,
-    /** True for the results of a search by name: nothing ticked to begin with, sizes looked up on ticking. */
+    /** True for the results of a song search: nothing ticked to begin with, sizes looked up on ticking. */
     val search: Boolean = false,
 ) {
+    /** The videos; a search grows with "Load more". */
+    val entries = ArrayList(playlist.entries)
     /** Each video's real sizes, filled in as they arrive; null = not known (yet). */
-    val precise = arrayOfNulls<List<QualityChoice>>(playlist.entries.size)
-    val checked = BooleanArray(playlist.entries.size) { !search }
+    val precise = ArrayList<List<QualityChoice>?>(List(entries.size) { null })
+    val checked = ArrayList<Boolean>(List(entries.size) { !search })
     var sizesChecked = 0
     /** The videos whose sizes have been asked for. */
     val asked = HashSet<Int>()
 
+    /** Search only: keep to verified channels. Off to begin with if there are none to show. */
+    var officialOnly = search && entries.any { it.verified }
+    /** Search only: how many results have been asked for, a page being fetched, and the end. */
+    var fetched = entries.size
+    var loadingMore = false
+    var noMore = false
+
     val choice: QualityChoice get() = choices[quality.coerceIn(0, choices.size - 1)]
+
+    /** The videos on show, by their place in [entries]. */
+    fun visible(): List<Int> = if (officialOnly) entries.indices.filter { entries[it].verified } else entries.indices.toList()
+    val picked: List<Int> get() = checked.indices.filter { checked[it] }
 
     /** The size of video [i] at the picked quality; 0 when it isn't known. */
     fun bytes(i: Int): Long {
         val picked = choice
-        val seconds = playlist.entries[i].durationSec
+        val seconds = entries[i].durationSec
         // A converted MP3's size follows from its bitrate and length alone.
         if (picked.kind == QualityChoice.Kind.AUDIO_MP3 && seconds > 0) return picked.mp3Kbps * 125L * seconds
         val known = precise[i]?.getOrNull(quality)?.approxBytes ?: 0L
@@ -166,41 +179,47 @@ class PlaylistState(
         // Until the real size arrives: M4A audio is about 128 kbps.
         return if (picked.kind == QualityChoice.Kind.AUDIO_M4A && seconds > 0) 128 * 125L * seconds else 0L
     }
-    val picked: List<Int> get() = checked.indices.filter { checked[it] }
+
+    /** Adds a page of results, leaving out any that are already listed. Returns how many were new. */
+    fun append(more: List<DownloadEngine.PlaylistEntry>): Int {
+        val have = entries.mapTo(HashSet()) { it.url }
+        val fresh = more.filter { have.add(it.url) }
+        entries += fresh
+        repeat(fresh.size) {
+            precise += null
+            checked += false
+        }
+        return fresh.size
+    }
 }
 
-/** A playlist: one quality for all, the videos to tick, and a running total. */
+/** A playlist, or the songs a search found: one quality for all, the videos to tick, a running total. */
 class PlaylistSheet(
     private val activity: AppCompatActivity,
     private val state: PlaylistState,
     /** Videos that were just ticked, so their sizes can be looked up. */
     private val onTicked: (List<Int>) -> Unit,
+    /** Search only: fetch the next page; [moreArrived] follows. */
+    private val onLoadMore: () -> Unit,
     onDownload: () -> Unit,
 ) {
     private val dialog: BottomSheetDialog
     private val view: View
     private val rows = Rows()
     private val selectAll: CheckBox
+    /** The rows on show, by their place in the state's entries. */
+    private var shown: List<Int> = state.visible()
 
     init {
         val made = sheet(activity, R.layout.sheet_download_playlist)
         dialog = made.first
         view = made.second
         selectAll = view.findViewById(R.id.sheetSelectAll)
-        val entries = state.playlist.entries
 
         view.findViewById<TextView>(R.id.sheetLabel).setText(
             if (state.search) R.string.search_results_label else R.string.sheet_playlist_label,
         )
         view.findViewById<TextView>(R.id.sheetTitle).text = state.playlist.title
-        val totalSec = entries.sumOf { it.durationSec }
-        view.findViewById<TextView>(R.id.sheetMeta).text = if (state.search) {
-            activity.getString(R.string.search_results_count, entries.size)
-        } else if (totalSec > 0) {
-            activity.getString(R.string.playlist_info, entries.size, formatDuration(totalSec * 1000L))
-        } else {
-            activity.getString(R.string.playlist_info_short, entries.size)
-        }
 
         val chips = view.findViewById<ChipGroup>(R.id.sheetQuality)
         state.choices.forEachIndexed { index, choice ->
@@ -214,16 +233,25 @@ class PlaylistSheet(
         chips.setOnCheckedStateChangeListener { group, ids ->
             val index = ids.firstOrNull()?.let { group.findViewById<Chip>(it)?.tag as? Int } ?: return@setOnCheckedStateChangeListener
             state.quality = index
-            rows.notifyItemRangeChanged(0, entries.size, CHANGED)
+            rows.notifyItemRangeChanged(0, shown.size, CHANGED)
             refresh()
         }
 
+        view.findViewById<View>(R.id.sheetOfficialRow).visibility = if (state.search) View.VISIBLE else View.GONE
+        view.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.sheetOfficialSwitch).apply {
+            isChecked = state.officialOnly
+            setOnCheckedChangeListener { _, on ->
+                state.officialOnly = on
+                relist()
+            }
+        }
+
         view.findViewById<View>(R.id.sheetSelectAllRow).setOnClickListener {
-            val all = state.checked.all { it }
-            state.checked.fill(!all)
-            rows.notifyItemRangeChanged(0, entries.size, CHANGED)
+            val all = shown.isNotEmpty() && shown.all { state.checked[it] }
+            shown.forEach { state.checked[it] = !all }
+            rows.notifyItemRangeChanged(0, shown.size, CHANGED)
             refresh()
-            if (!all) onTicked(entries.indices.toList())
+            if (!all) onTicked(shown)
         }
         view.findViewById<RecyclerView>(R.id.sheetVideos).apply {
             layoutManager = LinearLayoutManager(activity)
@@ -236,7 +264,22 @@ class PlaylistSheet(
 
     /** One more video's sizes are in (or it turned out to have none). */
     fun sizeArrived(index: Int) {
-        rows.notifyItemChanged(index, CHANGED)
+        val row = shown.indexOf(index)
+        if (row >= 0) rows.notifyItemChanged(row, CHANGED)
+        refresh()
+    }
+
+    /** "Load more" finished, with new results or without. */
+    fun moreArrived() = relist()
+
+    /** The list itself changed: the official-only switch, or another page of results. */
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
+    private fun relist() {
+        shown = state.visible()
+        // What is no longer on show can't stay ticked: it would download unseen.
+        val onShow = shown.toHashSet()
+        state.checked.indices.forEach { if (it !in onShow) state.checked[it] = false }
+        rows.notifyDataSetChanged()
         refresh()
     }
 
@@ -246,7 +289,7 @@ class PlaylistSheet(
         val sizes = picked.map { state.bytes(it) }
         val known = sizes.count { it > 0L }
         val choice = state.choice
-        // Audio found by name is "songs"; everything else is "videos".
+        // What a song search finds as audio is "songs"; everything else is "videos".
         val noun = if (state.search && choice.audioOnly) R.plurals.sheet_songs else R.plurals.sheet_videos
         val videos = activity.resources.getQuantityString(noun, count, count)
         view.findViewById<TextView>(R.id.sheetTotal).text = when {
@@ -258,8 +301,23 @@ class PlaylistSheet(
         view.findViewById<TextView>(R.id.sheetWhere).text =
             (if (choice.audioOnly && !state.search) choice.container else choice.label) + " • " + savePath(choice.audioOnly, state.folder)
         view.findViewById<Button>(R.id.sheetDownload).isEnabled = count > 0
-        selectAll.isChecked = count == state.checked.size
-        val total = state.playlist.entries.size
+        selectAll.isChecked = shown.isNotEmpty() && shown.all { state.checked[it] }
+
+        val total = state.entries.size
+        val totalSec = state.entries.sumOf { it.durationSec }
+        view.findViewById<TextView>(R.id.sheetMeta).text = when {
+            state.search && state.officialOnly ->
+                activity.resources.getQuantityString(R.plurals.search_official_count, shown.size, shown.size)
+            state.search -> activity.getString(R.string.search_results_count, total)
+            totalSec > 0 -> activity.getString(R.string.playlist_info, total, formatDuration(totalSec * 1000L))
+            else -> activity.getString(R.string.playlist_info_short, total)
+        }
+        val hidden = total - shown.size
+        view.findViewById<TextView>(R.id.sheetOfficialHidden).text = when {
+            !state.officialOnly -> activity.getString(R.string.official_off)
+            hidden == 0 -> activity.getString(R.string.official_nothing_hidden)
+            else -> activity.resources.getQuantityString(R.plurals.official_hidden, hidden, hidden)
+        }
         view.findViewById<TextView>(R.id.sheetStatus).text = if (!state.search && state.sizesChecked < total) {
             activity.getString(R.string.playlist_sizes_progress, state.sizesChecked, total)
         } else {
@@ -271,23 +329,36 @@ class PlaylistSheet(
     fun dismiss() = dialog.dismiss()
 
     private class Row(view: View) : RecyclerView.ViewHolder(view) {
-        val check: CheckBox = view.findViewById(R.id.videoCheck)
-        val thumb: ImageView = view.findViewById<ImageView>(R.id.videoThumb).apply { clipToOutline = true }
-        val title: TextView = view.findViewById(R.id.videoTitle)
-        val meta: TextView = view.findViewById(R.id.videoMeta)
-        val size: TextView = view.findViewById(R.id.videoSize)
+        val check: CheckBox? = view.findViewById(R.id.videoCheck)
+        val thumb: ImageView? = view.findViewById<ImageView>(R.id.videoThumb)?.apply { clipToOutline = true }
+        val title: TextView? = view.findViewById(R.id.videoTitle)
+        val meta: TextView? = view.findViewById(R.id.videoMeta)
+        val size: TextView? = view.findViewById(R.id.videoSize)
+        val more: Button? = view.findViewById(R.id.loadMore)
+        val moreBusy: View? = view.findViewById(R.id.loadMoreBusy)
     }
 
     private inner class Rows : RecyclerView.Adapter<Row>() {
-        override fun getItemCount(): Int = state.playlist.entries.size
+        /** A search ends with a "Load more" row until there is nothing more to load. */
+        private val footer: Boolean get() = state.search && !state.noMore
+
+        override fun getItemCount(): Int = shown.size + if (footer) 1 else 0
+
+        override fun getItemViewType(position: Int): Int = if (position < shown.size) VIDEO else MORE
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Row {
-            val row = Row(LayoutInflater.from(parent.context).inflate(R.layout.item_playlist_video, parent, false))
+            val inflater = LayoutInflater.from(parent.context)
+            if (viewType == MORE) {
+                val row = Row(inflater.inflate(R.layout.item_load_more, parent, false))
+                row.more?.setOnClickListener { onLoadMore() }
+                return row
+            }
+            val row = Row(inflater.inflate(R.layout.item_playlist_video, parent, false))
             row.itemView.setOnClickListener {
-                val i = row.bindingAdapterPosition
-                if (i == RecyclerView.NO_POSITION) return@setOnClickListener
+                val at = row.bindingAdapterPosition
+                val i = shown.getOrNull(at) ?: return@setOnClickListener
                 state.checked[i] = !state.checked[i]
-                notifyItemChanged(i, CHANGED)
+                notifyItemChanged(at, CHANGED)
                 refresh()
                 if (state.checked[i]) onTicked(listOf(i))
             }
@@ -295,34 +366,47 @@ class PlaylistSheet(
         }
 
         override fun onBindViewHolder(holder: Row, position: Int) {
-            val entry = state.playlist.entries[position]
-            holder.title.text = activity.getString(R.string.playlist_entry_title, position + 1, entry.title)
-            UrlImages.load(activity.lifecycleScope, holder.thumb, entry.thumbnail)
-            bindState(holder, position)
+            val i = shown.getOrNull(position)
+            if (i == null) {
+                holder.more?.visibility = if (state.loadingMore) View.INVISIBLE else View.VISIBLE
+                holder.moreBusy?.visibility = if (state.loadingMore) View.VISIBLE else View.GONE
+                return
+            }
+            val entry = state.entries[i]
+            holder.title?.text = activity.getString(R.string.playlist_entry_title, position + 1, entry.title)
+            holder.thumb?.let { UrlImages.load(activity.lifecycleScope, it, entry.thumbnail) }
+            bindState(holder, i)
         }
 
         override fun onBindViewHolder(holder: Row, position: Int, payloads: MutableList<Any>) {
+            val i = shown.getOrNull(position)
             // Only the tick or the size changed: leave the title and thumbnail alone.
-            if (payloads.isEmpty()) onBindViewHolder(holder, position) else bindState(holder, position)
+            if (payloads.isEmpty() || i == null) onBindViewHolder(holder, position) else bindState(holder, i)
         }
 
-        private fun bindState(holder: Row, position: Int) {
-            val entry = state.playlist.entries[position]
-            holder.check.isChecked = state.checked[position]
-            // Search results say whose video it is; a playlist's videos only need their length.
-            holder.meta.text = listOfNotNull(
-                entry.uploader?.takeIf { state.search },
+        private fun bindState(holder: Row, i: Int) {
+            val entry = state.entries[i]
+            holder.check?.isChecked = state.checked[i]
+            // Search results say whose video it is, with a tick for verified channels.
+            val channel = entry.uploader?.takeIf { state.search }?.let {
+                if (entry.verified) activity.getString(R.string.official_tick, it) else it
+            }
+            val text = listOfNotNull(
+                channel,
                 if (entry.durationSec > 0) formatDuration(entry.durationSec * 1000L) else null,
             ).joinToString(" • ")
-            holder.meta.visibility = if (holder.meta.text.isNullOrEmpty()) View.GONE else View.VISIBLE
-            val bytes = state.bytes(position)
-            holder.size.text = if (bytes > 0L) DownloadText.size(activity, bytes) else ""
-            holder.itemView.alpha = if (state.checked[position]) 1f else 0.55f
+            holder.meta?.text = text
+            holder.meta?.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+            val bytes = state.bytes(i)
+            holder.size?.text = if (bytes > 0L) DownloadText.size(activity, bytes) else ""
+            holder.itemView.alpha = if (state.checked[i]) 1f else 0.55f
         }
     }
 
     private companion object {
         /** Payload for "tick or size changed". */
         val CHANGED = Any()
+        const val VIDEO = 0
+        const val MORE = 1
     }
 }

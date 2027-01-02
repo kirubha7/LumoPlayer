@@ -15,4 +15,6 @@
     <color name="storage_other">#6E6878</color>
     <color name="tab_pill">#4A4458</color>
     <color name="tab_selected">#D9CCFF</color>
+    <color name="official_green">#7BD3A0</color>
+    <color name="official_green_soft">#337BD3A0</color>
 </resources>

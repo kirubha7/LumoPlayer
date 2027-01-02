@@ -233,6 +233,8 @@ object DownloadEngine {
         val thumbnail: String?,
         /** The channel, shown in search results. */
         val uploader: String? = null,
+        /** True when YouTube marks the channel as verified: a label's or an artist's own channel. */
+        val verified: Boolean = false,
     )
     class Playlist(val title: String, val uploader: String?, val entries: List<PlaylistEntry>)
 
@@ -274,6 +276,7 @@ object DownloadEngine {
                         durationSec = e.optDouble("duration", 0.0).toLong(),
                         thumbnail = thumb.ifEmpty { null },
                         uploader = e.optString("channel").ifEmpty { e.optString("uploader") }.ifEmpty { null },
+                        verified = e.optBoolean("channel_is_verified", false),
                     )
                 }
             }
@@ -297,25 +300,33 @@ object DownloadEngine {
     )
 
     /**
-     * Finds videos by name: yt-dlp's own YouTube search, run on the phone. The result is shaped
-     * like a playlist named after the search, so it is shown and downloaded the same way.
+     * Finds songs by name: yt-dlp's own YouTube search, run on the phone. Returns results
+     * [start]+1 to [start]+[count]; each says whether its channel is a verified one.
      */
-    suspend fun search(context: Context, query: String, count: Int = 20): Playlist {
-        val found = fetchPlaylist(context, "ytsearch$count:$query")
-        return Playlist(title = query, uploader = null, entries = found.entries)
+    suspend fun search(context: Context, query: String, start: Int = 0, count: Int = SEARCH_PAGE): List<PlaylistEntry> {
+        // A movie or singer name alone also brings trailers and scenes; "songs" keeps it to music.
+        val words = if (query.contains("song", ignoreCase = true)) query else "$query songs"
+        val found = fetchPlaylist(context, "ytsearch${start + count}:$words", listOf("-I", "${start + 1}:${start + count}"))
+        return found.entries
     }
 
-    /** One quality for everything ticked in a search: audio first, since names are mostly songs. */
+    /** How many results one search, or one "Load more", asks for. */
+    const val SEARCH_PAGE = 30
+
+    /** One quality for everything ticked in a song search: MP3 first. */
     fun searchChoices(): List<QualityChoice> = listOf(
-        // YouTube's M4A audio is about 128 kbps; it is saved as it is, with no conversion.
-        QualityChoice("M4A 128 kbps", "M4A", 0, QualityChoice.Kind.AUDIO_M4A, 0L),
         QualityChoice("MP3 128", "MP3", 0, QualityChoice.Kind.AUDIO_MP3, 0L, audioKbps = 128),
         QualityChoice("MP3 192", "MP3", 0, QualityChoice.Kind.AUDIO_MP3, 0L, audioKbps = 192),
         QualityChoice("MP3 320", "MP3", 0, QualityChoice.Kind.AUDIO_MP3, 0L, audioKbps = 320),
+        // YouTube's M4A audio is about 128 kbps; it is saved as it is, with no conversion.
+        QualityChoice("M4A 128 kbps", "M4A", 0, QualityChoice.Kind.AUDIO_M4A, 0L),
         QualityChoice("360p", "MP4", 360, QualityChoice.Kind.VIDEO, 0L),
         QualityChoice("720p", "MP4", 720, QualityChoice.Kind.VIDEO, 0L),
         QualityChoice("1080p", "MP4", 1080, QualityChoice.Kind.VIDEO, 0L),
     )
+
+    /** The chip picked to begin with in a song search: MP3 192. */
+    const val SEARCH_DEFAULT_CHOICE = 1
 
     /**
      * The playlist's generic qualities, filled in for one of its videos: the real size of what

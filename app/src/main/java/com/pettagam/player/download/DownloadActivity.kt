@@ -63,6 +63,10 @@ class DownloadActivity : AppCompatActivity() {
     private var playlistUrl: String? = null
     /** True while a video's playlist is still being read in the background. */
     private var playlistLoading = false
+    /** The two tabs: false = "Paste link", true = "Search songs". Each keeps its own text. */
+    private var songMode = false
+    private var otherTabText = ""
+    private var searchQuery = ""
     private var fetchExtraArgs: List<String> = emptyList()
     /** Download rows by task id, updated in place so progress moves smoothly. */
     private val taskRows = LinkedHashMap<String, View>()
@@ -116,6 +120,8 @@ class DownloadActivity : AppCompatActivity() {
             override fun afterTextChanged(s: android.text.Editable?) = updateUrlEndIcon()
         })
         fetchButton.setOnClickListener { fetch() }
+        findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.modeToggle)
+            .addOnButtonCheckedListener { _, id, checked -> if (checked) setMode(id == R.id.modeSongs) }
         urlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO) {
                 fetch()
@@ -134,6 +140,7 @@ class DownloadActivity : AppCompatActivity() {
             val link = shownClip ?: return@setOnClickListener
             rememberClip(link)
             findViewById<View>(R.id.clipBanner).visibility = View.GONE
+            showLinkTab()
             urlInput.setText(link)
             fetch()
         }
@@ -191,8 +198,37 @@ class DownloadActivity : AppCompatActivity() {
             else -> null
         } ?: return
         val url = extractUrl(text) ?: return
+        showLinkTab()
         urlInput.setText(url)
         fetch()
+    }
+
+    private fun showLinkTab() {
+        findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.modeToggle).check(R.id.modeLink)
+    }
+
+    /** Switches between "Paste link" and "Search songs"; each tab keeps what was typed in it. */
+    private fun setMode(songs: Boolean) {
+        if (songs == songMode) return
+        songMode = songs
+        val typed = urlInput.text?.toString().orEmpty()
+        urlInput.setText(otherTabText)
+        urlInput.setSelection(urlInput.text?.length ?: 0)
+        otherTabText = typed
+        urlLayout.hint = getString(if (songs) R.string.song_search_hint else R.string.download_hint)
+        urlInput.inputType = if (songs) {
+            android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        } else {
+            android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        urlLayout.error = null
+        fetchError.visibility = View.GONE
+        fetchButton.setText(if (songs) R.string.mode_search_songs else R.string.download_fetch)
+        findViewById<View>(R.id.songNote).visibility = if (songs) View.VISIBLE else View.GONE
+        // The site chips and the copied-link banner are about links.
+        findViewById<View>(R.id.sitesScroll).visibility = if (songs) View.GONE else View.VISIBLE
+        if (songs) findViewById<View>(R.id.clipBanner).visibility = View.GONE else offerCopiedLink()
+        updateUrlEndIcon()
     }
 
     private fun extractUrl(text: String): String? =
@@ -241,13 +277,13 @@ class DownloadActivity : AppCompatActivity() {
     }
 
     private fun updateUrlEndIcon() {
-        // A name instead of a link: the button searches for it.
-        val text = urlInput.text?.toString().orEmpty().trim()
-        fetchButton.setText(if (text.isNotEmpty() && extractUrl(text) == null) R.string.search_button else R.string.download_fetch)
         val empty = urlInput.text.isNullOrEmpty()
-        val wasEmpty = urlLayout.tag as? Boolean
-        if (wasEmpty == empty) return
-        urlLayout.tag = empty
+        val look = if (empty) (if (songMode) "none" else "paste") else "clear"
+        if (urlLayout.tag == look) return
+        urlLayout.tag = look
+        // Nothing to paste into a song search: the box has no button until there is text to clear.
+        urlLayout.isEndIconVisible = look != "none"
+        if (look == "none") return
         if (empty) {
             urlLayout.setEndIconDrawable(R.drawable.ic_paste)
             urlLayout.endIconContentDescription = getString(R.string.paste)
@@ -304,9 +340,12 @@ class DownloadActivity : AppCompatActivity() {
     private fun fetch() {
         val text = urlInput.text?.toString().orEmpty().trim()
         val url = extractUrl(text)
+        if (songMode) {
+            if (text.length >= 2) search(text) else urlLayout.error = getString(R.string.search_type_name)
+            return
+        }
         if (url == null) {
-            // Not a link: a movie, artist or song name to look for.
-            if (text.length >= 2) search(text) else urlLayout.error = getString(R.string.download_bad_link)
+            urlLayout.error = getString(R.string.download_bad_link)
             return
         }
         urlLayout.error = null
@@ -383,7 +422,32 @@ class DownloadActivity : AppCompatActivity() {
         fetchJob = job
     }
 
-    /** Looks for videos by name and shows them like a playlist, with nothing ticked yet. */
+    /** "Load more" in the song results: the next page, added to the end of the list. */
+    private fun loadMore(state: PlaylistState) {
+        val parent = playlistSizeJob ?: return
+        if (state.loadingMore || state.noMore) return
+        state.loadingMore = true
+        playlistSheet?.moreArrived()
+        lifecycleScope.launch(parent) {
+            try {
+                val more = DownloadEngine.search(this@DownloadActivity, searchQuery, state.fetched)
+                state.fetched += DownloadEngine.SEARCH_PAGE
+                val added = state.append(more)
+                // Nothing new, or plenty already: the list ends here.
+                if (added == 0 || state.fetched >= SEARCH_LIMIT) state.noMore = true
+                if (added == 0) toast(getString(R.string.search_no_more))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(getString(R.string.download_fetch_failed, shortError(e.message)))
+            } finally {
+                state.loadingMore = false
+                if (playlistState === state) playlistSheet?.moreArrived()
+            }
+        }
+    }
+
+    /** Looks for songs by name and shows them like a playlist, with nothing ticked yet. */
     private fun search(query: String) {
         urlLayout.error = null
         hideKeyboard()
@@ -405,7 +469,8 @@ class DownloadActivity : AppCompatActivity() {
         var job: Job? = null
         job = lifecycleScope.launch {
             try {
-                val found = DownloadEngine.search(this@DownloadActivity, query)
+                val results = DownloadEngine.search(this@DownloadActivity, query)
+                val found = DownloadEngine.Playlist(title = query, uploader = null, entries = results)
                 if (found.entries.isEmpty()) {
                     fetchError.text = getString(R.string.search_no_results, query)
                     fetchError.visibility = View.VISIBLE
@@ -415,9 +480,10 @@ class DownloadActivity : AppCompatActivity() {
                         playlist = found,
                         choices = choices,
                         folder = DownloadEngine.folderName(query) ?: getString(R.string.playlist_folder_default),
-                        quality = 0,
+                        quality = DownloadEngine.SEARCH_DEFAULT_CHOICE,
                         search = true,
-                    )
+                    ).also { it.fetched = DownloadEngine.SEARCH_PAGE }
+                    searchQuery = query
                     playlistUrl = key
                     newSizeLookups()
                     showPlaylistSheet()
@@ -501,10 +567,15 @@ class DownloadActivity : AppCompatActivity() {
     private fun showPlaylistSheet() {
         val state = playlistState ?: return
         dismissSheets()
-        playlistSheet = PlaylistSheet(this, state, onTicked = { lookUpSizes(state, it) }) {
+        playlistSheet = PlaylistSheet(
+            this,
+            state,
+            onTicked = { lookUpSizes(state, it) },
+            onLoadMore = { loadMore(state) },
+        ) {
             val choice = state.choice
             pendingPlaylist = state.picked.map { i ->
-                val entry = state.playlist.entries[i]
+                val entry = state.entries[i]
                 // With the video's real sizes when they are known, so totals and splitting are exact.
                 val precise = state.precise[i]?.getOrNull(state.quality) ?: choice
                 // Every video of the playlist goes into one folder named after it.
@@ -554,7 +625,7 @@ class DownloadActivity : AppCompatActivity() {
             lifecycleScope.launch(parent) {
                 gate.acquire()
                 try {
-                    state.precise[i] = DownloadEngine.preciseChoices(this@DownloadActivity, state.playlist.entries[i].url, state.choices)
+                    state.precise[i] = DownloadEngine.preciseChoices(this@DownloadActivity, state.entries[i].url, state.choices)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -853,6 +924,8 @@ class DownloadActivity : AppCompatActivity() {
     }
 
     private companion object {
+        /** The most results a song search keeps loading. */
+        const val SEARCH_LIMIT = 150
         val URL_PATTERN = Regex("""https?://[^\s"'<>]+""")
         const val KEY_LAST_CLIP = "last_clip"
     }
